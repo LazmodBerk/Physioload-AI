@@ -1,34 +1,30 @@
-"""Yerel, VS Code Colab ve tarayıcı Colab ortamları için ortak kurulum.
-
-FaceQR ile aynı depolama sözleşmesi kullanılır: kod çalışma diskinde,
-paylaşılan veri ve kişiye özel deney artefaktları Drive'da tutulur.
-"""
+"""Shared environment setup for local, VS Code Colab and browser Colab runs."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
 import platform
 import subprocess
-import sys
 from typing import Any
 
 
 DEFAULT_DRIVE_PROJECT = "MyDrive/PhysioLoad_AI_Project"
 DEFAULT_VERSION = "v1"
-DRIVE_MOUNT_POINT = "/content/drive"
-MANIFEST_FILENAME = "manifest.json"
 KNOWN_USERS = {
     "berk-can": {"berk can", "berk can sefer", "berkcan", "brcnsfr6104@gmail.com"},
 }
 
 
 def in_colab() -> bool:
-    return "google.colab" in sys.modules
+    try:
+        import google.colab  # noqa: F401
+    except ImportError:
+        return False
+    return True
 
 
 def in_vscode() -> bool:
@@ -50,23 +46,6 @@ def get_device() -> str:
     except ImportError:
         pass
     return "cpu"
-
-
-def mount_drive(mount_point: str = DRIVE_MOUNT_POINT) -> Path | None:
-    """Drive'ı Colab'da bağlar; etkileşim kurulamazsa geçici diske izin verir."""
-
-    if not in_colab():
-        return None
-    if os.path.ismount(mount_point):
-        return Path(mount_point)
-    try:
-        from google.colab import drive
-
-        drive.mount(mount_point)
-    except Exception as error:  # pragma: no cover - only available in Colab
-        print("drive mount failed; outputs will not persist:", error)
-        return None
-    return Path(mount_point)
 
 
 def find_local_root(start: Path | None = None) -> Path:
@@ -124,73 +103,29 @@ def fingerprint(params: dict[str, Any]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:12]
 
 
-def git_commit(root: Path | None = None) -> str:
-    """Geçerli kaynak commit'ini deney kaydı için döndürür."""
-
-    command = ["git"]
-    if root is not None:
-        command.extend(["-C", str(root)])
-    command.extend(["rev-parse", "--short", "HEAD"])
-    try:
-        result = subprocess.run(command, capture_output=True, text=True, check=False)
-    except OSError:
-        return "(unknown)"
-    return result.stdout.strip() or "(unknown)"
-
-
-def read_manifest(directory: Path) -> dict[str, Any] | None:
-    path = directory / MANIFEST_FILENAME
-    if not path.exists():
-        return None
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
 def check_manifest(directory: Path, params: dict[str, Any]) -> tuple[str, str]:
-    path = directory / MANIFEST_FILENAME
+    path = directory / "manifest.json"
     if not path.exists():
         if directory.exists() and any(directory.iterdir()):
-            return "unmanaged", f"data exists but {MANIFEST_FILENAME} is missing"
-        return "new", "directory is empty and ready to write"
-    manifest = read_manifest(directory) or {}
+            return "unmanaged", "data exists but manifest.json is missing"
+        return "missing", "no manifest yet"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
     expected = fingerprint(params)
     if manifest.get("fingerprint") == expected:
         return "match", f"manifest matches {expected}"
-    stored = manifest.get("params", {})
-    differences = [
-        f"  {key}: {stored.get(key)!r} -> {params.get(key)!r}"
-        for key in sorted(set(stored) | set(params))
-        if stored.get(key) != params.get(key)
-    ]
-    return (
-        "mismatch",
-        "parameters differ:\n" + "\n".join(differences)
-        + "\ncreate a new processed-data version instead of overwriting it",
-    )
+    return "mismatch", "parameters differ; create a new processed-data version"
 
 
-def write_manifest(
-    directory: Path,
-    params: dict[str, Any],
-    *,
-    version: str,
-    counts: dict | None = None,
-    user: str | None = None,
-    root: Path | None = None,
-) -> dict[str, Any]:
+def write_manifest(directory: Path, params: dict[str, Any], *, version: str, counts: dict | None = None) -> dict:
     status, message = check_manifest(directory, params)
     if status in {"mismatch", "unmanaged"}:
         raise ValueError(message)
-    if status == "match":
-        return read_manifest(directory) or {}
     directory.mkdir(parents=True, exist_ok=True)
     payload = {
         "version": version,
         "fingerprint": fingerprint(params),
         "params": params,
         "counts": counts or {},
-        "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
-        "created_by": user or "(unknown)",
-        "git_commit": git_commit(root),
     }
     path = directory / "manifest.json"
     if not path.exists():
@@ -207,11 +142,10 @@ class Environment:
     processed_version: str
     device: str
     context: str
-    per_user_dirs: bool = False
 
     @property
     def user_root(self) -> Path:
-        return self.artifacts_root / "users" / self.user if self.per_user_dirs else self.artifacts_root
+        return self.artifacts_root / "users" / self.user if self.artifacts_root != self.root else self.root
 
     @property
     def raw_dir(self) -> Path:
@@ -306,7 +240,6 @@ class Environment:
                 f"code root     : {self.root}",
                 f"artifacts root: {self.artifacts_root}",
                 f"data root     : {self.data_root}",
-                f"user root     : {self.user_root}",
             ]
         )
 
@@ -318,35 +251,11 @@ def setup_environment(
     data_root: str | Path | None = None,
     user: str | None = None,
     processed_version: str | None = None,
-    drive_project: str = DEFAULT_DRIVE_PROJECT,
-    per_user_dirs: bool | None = None,
-    create_dirs: bool = True,
 ) -> Environment:
-    project_root = Path(root).expanduser().resolve() if root else find_local_root()
-    drive_root: Path | None = None
-    if in_colab() and artifacts_root is None:
-        mount_point = mount_drive()
-        if mount_point is not None:
-            drive_root = (mount_point / drive_project).expanduser().resolve()
-            if not drive_root.exists():
-                print(
-                    f"warning: {drive_root} was not found; add the shared project "
-                    "folder to MyDrive. Using a newly created folder for this session."
-                )
-                drive_root.mkdir(parents=True, exist_ok=True)
-
-    configured_artifacts = artifacts_root or os.environ.get("PHYSIOLOAD_ARTIFACTS_ROOT")
-    if configured_artifacts:
-        artifact_path = Path(configured_artifacts).expanduser().resolve()
-    else:
-        artifact_path = drive_root or project_root
-    configured_data = data_root or os.environ.get("PHYSIOLOAD_DATA_ROOT")
-    data_path = Path(configured_data).expanduser().resolve() if configured_data else artifact_path
+    project_root = Path(root).resolve() if root else find_local_root()
+    artifact_path = Path(artifacts_root).resolve() if artifacts_root else project_root
+    data_path = Path(data_root).resolve() if data_root else artifact_path
     version = processed_version or os.environ.get("PHYSIOLOAD_PROCESSED_VERSION", DEFAULT_VERSION)
-    if not version or any(character in version for character in "/\\"):
-        raise ValueError("processed version must be a simple directory name")
-    if per_user_dirs is None:
-        per_user_dirs = artifact_path != project_root
     context = "colab (vscode)" if in_colab() and in_vscode() else "colab" if in_colab() else "vscode local" if in_vscode() else "local"
     env = Environment(
         root=project_root,
@@ -356,10 +265,8 @@ def setup_environment(
         processed_version=version,
         device=get_device(),
         context=context,
-        per_user_dirs=bool(per_user_dirs),
     )
-    if create_dirs:
-        env.ensure_directories()
+    env.ensure_directories()
     return env
 
 
@@ -394,9 +301,11 @@ def selected_version(selector, env: Environment) -> str:
 
 
 def flush_drive() -> None:
-    """Açık Drive bağlantısını ayırmadan dosya sistemi tamponlarını yazar."""
+    if in_colab():
+        try:
+            from google.colab import drive
 
-    sync = getattr(os, "sync", None)
-    if sync is not None:
-        sync()
+            drive.flush_and_unmount()
+        except Exception as error:  # pragma: no cover - Colab only
+            print("Drive flush failed:", error)
 
