@@ -102,11 +102,22 @@ else:
 if str(code_root) not in sys.path:
     sys.path.insert(0, str(code_root))
 
+from physioload.data_archives import (
+    discover_dataset_archives, stage_available_dataset_archives,
+)
 from physioload_env import setup_environment
+archive_root = (drive_root or code_root) / "data" / "archives"
+archives_present = bool(discover_dataset_archives(archive_root))
+cache_root = Path(os.environ.get(
+    "PHYSIOLOAD_DATA_CACHE",
+    "/content/physioload-data" if "google.colab" in sys.modules
+    else str(Path.home() / ".cache" / "physioload"),
+)).expanduser()
 env = setup_environment(
     root=code_root,
     artifacts_root=drive_root,
     data_root=drive_root,
+    raw_data_root=(cache_root if archives_present else None),
     per_user_dirs=(drive_root is not None),
 )
 if "google.colab" in sys.modules:
@@ -115,7 +126,18 @@ if "google.colab" in sys.modules:
 print("Ortam basariyla yuklendi:")
 print(env.summary())
 print("Kalici veri     :", env.data_root / "data")
+print("Ham veri cache  :", env.raw_dir)
 print("Kalici ciktilar :", env.user_root / "outputs")
+
+staged = stage_available_dataset_archives(
+    archive_root, raw_root=env.raw_dir, cache_root=cache_root,
+) if archives_present else []
+if staged:
+    for item in staged:
+        action = "cache kullanildi" if item.reused else "yerel cache'e acildi"
+        print(f"{item.dataset}: {action} ({item.sha256[:12]}) -> {item.directory}")
+else:
+    print("Dataset arsivi bulunmadi; data/archives altinda kanonik adli .tar[.gz] bekleniyor.")
 """
 
 ARCH_NOTE = """## Mimari Sozlesme ve Arastirma Ilkeleri
@@ -215,9 +237,9 @@ if not inventory_path.exists():
     pd.DataFrame(columns=columns).to_csv(inventory_path, index=False)
     raise FileNotFoundError(
         f"Envanter bulunamadi. Drive'a bos sablon yazildi: {inventory_path}. "
-        "Lisansli ham dosyalari data/raw/fit3d, data/raw/human36m veya "
-        "data/raw/mpi_inf_3dhp altina "
-        "koyup bu sablonu gercek kisi/deneme/kamera bilgileriyle doldurun."
+        "Lisansli arsivleri data/archives altina fit3d.tar[.gz], "
+        "human36m.tar[.gz] veya mpi_inf_3dhp.tar[.gz] olarak koyup "
+        "bu sablonu gercek kisi/deneme/kamera bilgileriyle doldurun."
     )
 
 inventory = pd.read_csv(inventory_path)

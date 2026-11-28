@@ -208,6 +208,7 @@ class Environment:
     device: str
     context: str
     per_user_dirs: bool = False
+    raw_data_root: Path | None = None
 
     @property
     def user_root(self) -> Path:
@@ -215,7 +216,8 @@ class Environment:
 
     @property
     def raw_dir(self) -> Path:
-        return self.data_root / "data" / "raw"
+        root = self.raw_data_root or self.data_root
+        return root / "data" / "raw"
 
     @property
     def metadata_dir(self) -> Path:
@@ -307,6 +309,7 @@ class Environment:
                 f"code root     : {self.root}",
                 f"artifacts root: {self.artifacts_root}",
                 f"data root     : {self.data_root}",
+                f"raw data root : {self.raw_data_root or self.data_root}",
                 f"user root     : {self.user_root}",
             ]
         )
@@ -317,6 +320,7 @@ def setup_environment(
     root: str | Path | None = None,
     artifacts_root: str | Path | None = None,
     data_root: str | Path | None = None,
+    raw_data_root: str | Path | None = None,
     user: str | None = None,
     processed_version: str | None = None,
     drive_project: str = DEFAULT_DRIVE_PROJECT,
@@ -343,6 +347,8 @@ def setup_environment(
         artifact_path = drive_root or project_root
     configured_data = data_root or os.environ.get("PHYSIOLOAD_DATA_ROOT")
     data_path = Path(configured_data).expanduser().resolve() if configured_data else artifact_path
+    configured_raw = raw_data_root or os.environ.get("PHYSIOLOAD_RAW_DATA_ROOT")
+    raw_path = Path(configured_raw).expanduser().resolve() if configured_raw else None
     version = processed_version or os.environ.get("PHYSIOLOAD_PROCESSED_VERSION", DEFAULT_VERSION)
     if not version or any(character in version for character in "/\\"):
         raise ValueError("processed version must be a simple directory name")
@@ -358,6 +364,7 @@ def setup_environment(
         device=get_device(),
         context=context,
         per_user_dirs=bool(per_user_dirs),
+        raw_data_root=raw_path,
     )
     if create_dirs:
         env.ensure_directories()
