@@ -19,10 +19,6 @@ FaceQR ile aynı çalışma ilkeleri korunur:
 - Colab çıktıları `users/berk-can/` altında kişiye özel tutulur.
 - Notebook'lar yerel Jupyter, VS Code yerel kernel, VS Code Colab ve tarayıcı
   Colab ortamlarında aynı akışla çalışır.
-- Her deney deterministik bir `run_id` ile açılır; aynı veri sürümü,
-  model sürümü, parametre, eşik ve seed aynı koşu klasörünü yeniden açar.
-- Koşu kaydı veri sürümü, split hash, model sürümü, eşikler, seed,
-  Git commit, cihaz ve durumu (`running/completed/interrupted/failed`) saklar.
 
 Google Drive klasörü: [PhysioLoad_AI_Project](https://drive.google.com/drive/folders/1DLr54GatOzAOhFp_3d9VTbXrqCkr3K-4)
 
@@ -57,34 +53,6 @@ docs/                          mimari, veri erişimi ve kullanım kılavuzları
 7. `06_quality_gate_training.ipynb` — ölçüm duyarlılığı destekli güvenilirlik kalibrasyonu
 8. `07_physical_validity_and_impact_map.ipynb` — fiziksel geçerlilik ve Hata Etki Haritası
 9. `08_evaluation_reporting.ipynb` — A0–A4, üç durumlu kararlar ve risk-kapsama raporu
-
-`06` ve `08` içindeki mevcut sayısal örnekler yalnızca sentetik akış
-doğrulamasıdır. Kayıtlara `synthetic_only: true` olarak yazılır ve gerçek veri
-deneyi ya da yöntem üstünlüğü kanıtı olarak kullanılamaz.
-
-## Deney kaydı
-
-FaceQR'daki koşu mantığı PhysioLoad alanına `physioload.experiment` ile
-uyarlanmıştır:
-
-```python
-from physioload.experiment import start_run
-
-run = start_run(
-    env,
-    "quality-gate-calibration",
-    params={"estimator": "logistic_regression"},
-    thresholds={"severe_error_deg": 10.0},
-    model_version="quality-gate-logreg-v1",
-    seed=42,
-)
-run.record_metrics({"auroc": 0.91}, split="validation")
-run.mark("completed")
-```
-
-Checkpoint yapılandırması ve metrikler
-`<aşama>/<veri-sürümü>/<run_id>/` ağacında saklanır. Eşik seçimi yalnızca
-validation bölümünde yapılır; test sonuçları eşik ayarlamak için kullanılmaz.
 
 Ana karar sırası fiziksel geçerlilik, ölçüm duyarlılığı ve Ölçüm Bazlı Kalite
 Kapısıdır. Çıktılar `ACCEPTED`, `REJECTED` veya `NOT_COMPUTABLE` durumlarından

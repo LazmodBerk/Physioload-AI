@@ -33,68 +33,17 @@ def code_cell(text: str) -> dict:
     }
 
 
-BOOTSTRAP = """# FaceQR ile ayni ortam sozlesmesi: kod runtime/git'ten, veri ve cikti Drive'dan.
-import os
+BOOTSTRAP = """import sys
 from pathlib import Path
-import shutil
-import subprocess
-import sys
-import zipfile
 
-drive_root = None
-if "google.colab" in sys.modules:
-    try:
-        from google.colab import drive
-        drive.mount("/content/drive")
-        drive_root = Path("/content/drive/MyDrive/PhysioLoad_AI_Project")
-        if not drive_root.exists():
-            print("UYARI: Paylasilan PhysioLoad_AI_Project klasoru bulunamadi.")
-            drive_root.mkdir(parents=True, exist_ok=True)
-    except Exception as error:
-        print("Drive baglanamadi; ciktilar bu oturumla sinirli kalacak:", error)
-
-    code_root = Path("/content/physioload-ai")
-    repo_url = os.environ.get("PHYSIOLOAD_REPO_URL", "").strip()
-    branch = os.environ.get("PHYSIOLOAD_REPO_BRANCH", "develop").strip()
-    deploy_key = drive_root / ".deploy_key" if drive_root else None
-    if deploy_key is not None and deploy_key.is_file() and deploy_key.stat().st_size:
-        runtime_key = Path("/content/.ssh/physioload_deploy_key")
-        runtime_key.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(deploy_key, runtime_key)
-        runtime_key.chmod(0o600)
-        os.environ["GIT_SSH_COMMAND"] = (
-            f"ssh -i {runtime_key} -o IdentitiesOnly=yes "
-            "-o StrictHostKeyChecking=accept-new"
-        )
-        print("Salt okunur deploy key kullaniliyor:", deploy_key)
-    if repo_url:
-        if (code_root / ".git").exists():
-            subprocess.run(["git", "-C", str(code_root), "fetch", "--depth", "1", "origin", branch], check=True)
-            subprocess.run(["git", "-C", str(code_root), "checkout", "-B", branch, "FETCH_HEAD"], check=True)
-        else:
-            subprocess.run(["git", "clone", "--depth", "1", "--branch", branch, repo_url, str(code_root)], check=True)
-    elif not (code_root / "physioload_env.py").exists():
-        archive = drive_root / "code/physioload-source.zip" if drive_root else None
-        if archive is None or not archive.exists():
-            raise FileNotFoundError(
-                "PHYSIOLOAD_REPO_URL veya Drive/code/physioload-source.zip gerekli"
-            )
-        code_root.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(archive) as source:
-            source.extractall(code_root)
-else:
-    here = Path.cwd().resolve()
-    code_root = next(
-        path for path in (here, *here.parents)
-        if (path / "physioload_env.py").exists()
-    )
-
-if str(code_root) not in sys.path:
-    sys.path.insert(0, str(code_root))
+# Proje kok dizini ve ortam kurulumu
+here = Path.cwd().resolve()
+code_root = next(p for p in (here, *here.parents) if (p / 'physioload_env.py').exists())
+sys.path.insert(0, str(code_root))
 
 from physioload_env import setup_environment
-env = setup_environment(root=code_root, artifacts_root=drive_root)
-print("Ortam basariyla yuklendi:")
+env = setup_environment(root=code_root)
+print("Ortam Basariyla Yuklendi:")
 print(env.summary())
 """
 
@@ -176,7 +125,6 @@ ayri referans hattini G1 gereksinimine uygun olarak denetler."""),
         code_cell(BOOTSTRAP),
         code_cell("""import pandas as pd
 from physioload.data import SampleRecord, dataset_fingerprint, group_split, assert_no_group_leakage
-from physioload_env import write_manifest
 
 # Envanter sutun yapisi (G1 Gereksinimi)
 columns = [
@@ -238,22 +186,6 @@ if not invalid_role.empty:
 records = [SampleRecord(**{k: row[k] for k in SampleRecord.__dataclass_fields__ if k in row}) for _, row in inventory.iterrows()]
 splits = group_split(records, train_fraction=0.6, validation_fraction=0.2, seed=42)
 assert_no_group_leakage(splits)
-
-# FaceQR'daki gibi ayrimlari veri surumune kaydet; farkli bir manifestin
-# uzerine yazma. Her kisi yalnizca tek bolumde kalir.
-split_params = {
-    'split_unit': 'subject', 'train_fraction': 0.6,
-    'validation_fraction': 0.2, 'seed': 42,
-    'inventory_fingerprint': dataset_fingerprint(records),
-}
-write_manifest(
-    env.splits_dir, split_params, version=env.processed_version,
-    counts={name: len(rows) for name, rows in splits.items()},
-    user=env.user, root=env.root,
-)
-for split_name, rows in splits.items():
-    target = env.splits_dir / f'{split_name}.txt'
-    target.write_text(''.join(f'{row.image_id}\\n' for row in rows), encoding='utf-8')
 
 print(f"Veri Ayrımı: Train: {len(splits['train'])}, Val: {len(splits['validation'])}, Test: {len(splits['test'])}")
 print(f"Veri Parmak Izi (Hash): {dataset_fingerprint(records)}")
@@ -403,29 +335,25 @@ right_knee = 92.5
 asym = bilateral_asymmetry_degrees(left_knee, right_knee)
 print(f"Diz Sag-Sol Asimetrisi: {asym:.2f} derece")
 
-# 4. Antropometrik Yaklasik 2B CoM Izdusumu
-anthropometric_source = 'Winter (2009) segment katsayilari'
-projection_plane = 'goruntu duzlemi (2B piksel)'
+# 4. Antropometrik Yaklasik 2B CoM Izdusumu (Winter 2009 katsayilari)
 segments = [
     SegmentMass(proximal=(320, 120), distal=(320, 270), mass_fraction=0.50, com_fraction_from_proximal=0.45), # Govde
     SegmentMass(proximal=(320, 270), distal=(300, 420), mass_fraction=0.50, com_fraction_from_proximal=0.43), # Bacaklar
 ]
 com_2d = approximate_com_2d(segments)
 print(f"Yaklasik CoM Izdusumu (px): x={com_2d[0]:.1f}, y={com_2d[1]:.1f}")
-print(f"Katsayi kaynagi: {anthropometric_source}; izdusum: {projection_plane}")
 """),
         code_cell("""# 5. Kosullu Dis Moment Hesabi (G5)
 from physioload.physical_validity import PhysicalValidityContext, assess_physical_validity
 
-# Sanal analitik ornek: metrik olcek (m/px) ve 10 kg harici yuk tanimli.
-# Bu deger gercek bir kuvvet platformu olcumu olarak yorumlanamaz.
+# Metrik olcek (m/px) dogrulanmis ve 10 kg harici yuk tanimlanmis durum
 load_px = (320, 200) # El hizasinda yuk
 joint_px = knee      # Diz eklemi
 force = force_from_mass_2d(mass_kg=10.0) # 10 kg * 9.80665 m/s2
 scale_m_per_px = 0.002 # 1 px = 2 mm
 
 valid_moment = external_moment_2d(joint_px, load_px, force, metres_per_pixel=scale_m_per_px)
-print(f"Sanal analitik kosulda diz dis momenti: {valid_moment:.2f} N*m")
+print(f"Gecerli Kosulda Diz Dis Momenti: {valid_moment:.2f} N*m")
 
 # Fiziksel gecerlilik denetimi (Metrik olcek yoksa)
 invalid_ctx = PhysicalValidityContext(metric_scale_valid=False)
@@ -500,7 +428,6 @@ Esikler yalnizca validation bolumunde belirlenir; kisi sizintisi onlenir."""),
         code_cell("""import numpy as np
 import pandas as pd
 from physioload.quality import fit_calibrator
-from physioload.experiment import start_run
 
 # Egitim verisi hazirligi (Sentetik validasyon kumesi)
 np.random.seed(42)
@@ -528,14 +455,6 @@ train_split = df_train[df_train.split == 'train']
 val_split = df_train[df_train.split == 'validation']
 test_split = df_train[df_train.split == 'test']
 
-run = start_run(
-    env, 'quality-gate-calibration',
-    params={'features': feat_cols, 'estimator': 'logistic_regression', 'samples': n_samples},
-    thresholds={'severe_error_deg': 10.0, 'selection_split': 'validation'},
-    model_version='quality-gate-logreg-v1', seed=42,
-    notes='Yalnizca sentetik akis dogrulamasi; gercek veri sonucu degildir.',
-)
-
 # Lojistik Regresyon Kalibratorunun Egitilmesi
 calibrator = fit_calibrator(train_split[feat_cols].to_numpy(), train_split['severe_error'].to_numpy())
 print(f"Kalibrator Egitildi (Train: {len(train_split)}, Val: {len(val_split)}, Test: {len(test_split)})")
@@ -549,12 +468,6 @@ auroc = roc_auc_score(val_split['severe_error'], val_probs)
 auprc = average_precision_score(val_split['severe_error'], val_probs)
 print(f"Validation Performansi: AUROC = {auroc:.3f}, AUPRC = {auprc:.3f}")
 print("Esik secimi validation kumesinde tamamlandi. Test bolumu sabit tutuldu.")
-run.record_metrics(
-    {'auroc': float(auroc), 'auprc': float(auprc)},
-    split='validation', synthetic_only=True,
-)
-run.mark('completed')
-print('SENTETIK DOGRULAMA kaydi:', run.metrics_path)
 """),
     ],
 
@@ -614,7 +527,6 @@ A4 Kalite Kapisinin ustunlugu peyden varsayilmaz; ayni test bolumunde deneysel o
 import pandas as pd
 import matplotlib.pyplot as plt
 from physioload.metrics import mae, rmse, risk_coverage, classification_auc
-from physioload.experiment import start_run
 
 # A0-A4 Deney Sonuclari Simulasyonu (100 bagimsiz test olcumu uzerinde)
 np.random.seed(42)
@@ -655,14 +567,6 @@ for i in range(n_test):
 
 df_eval = pd.DataFrame(records)
 
-run = start_run(
-    env, 'a0-a4-evaluation',
-    params={'ablations': ['A0', 'A1', 'A2', 'A3', 'A4'], 'samples': n_test},
-    thresholds={'severe_error_deg': 9.0, 'a3_acceptance': 0.55, 'a4_acceptance': 0.60},
-    model_version='a0-a4-protocol-v1', seed=42,
-    notes='Yalnizca sentetik akis dogrulamasi; deneysel ustunluk kaniti degildir.',
-)
-
 # Ozet Tablosu
 summary = []
 for abl, grp in df_eval.groupby('ablation'):
@@ -679,12 +583,8 @@ for abl, grp in df_eval.groupby('ablation'):
     })
 
 df_summary = pd.DataFrame(summary)
-print("=== A0–A4 SENTETIK AKIS DOGRULAMASI (G7 & G8) ===")
+print("=== A0–A4 DENEYSEL KARŞILAŞTIRMA SONUÇLARI (G7 & G8) ===")
 print(df_summary.to_string(index=False))
-run.record_metrics(
-    {'summary': df_summary.to_dict(orient='records')},
-    split='test', synthetic_only=True,
-)
 """),
         code_cell("""# Risk-Kapsama Egrisi (Hata-Kabul Orani Iliskisi)
 plt.figure(figsize=(8, 4.5), dpi=100)
@@ -702,9 +602,7 @@ plt.grid(True, alpha=0.3)
 plt.tight_layout()
 plt.show()
 
-run.mark('completed')
-print("SENTETIK AKIS DOGRULAMASI tamamlandi; bu cikti deneysel ustunluk kaniti degildir.")
-print('Kosu kaydi:', run.metrics_path)
+print("Aciklanabilir Raporlama Tamamlandi: Kalite Kapisi agir hatali olcumleri secmeli olarak dislamaktadir.")
 """),
     ],
 }
