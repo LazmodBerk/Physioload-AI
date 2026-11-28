@@ -2,14 +2,35 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
 import hashlib
 import json
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
 import numpy as np
+
+CANONICAL_DATASETS = ("Fit3D", "Human3.6M", "MPI-INF-3DHP")
+RAW_DATASET_DIRECTORIES = ("fit3d", "human36m", "mpi_inf_3dhp")
+_DATASET_ALIASES = {
+    "fit3d": "Fit3D",
+    "human36m": "Human3.6M",
+    "h36m": "Human3.6M",
+    "mpiinf3dhp": "MPI-INF-3DHP",
+    "3dhp": "MPI-INF-3DHP",
+}
+
+
+def canonical_dataset_name(value: str) -> str:
+    """Return the project-wide dataset label for a supported alias."""
+
+    key = "".join(character for character in str(value).lower() if character.isalnum())
+    try:
+        return _DATASET_ALIASES[key]
+    except KeyError as error:
+        supported = ", ".join(CANONICAL_DATASETS)
+        raise ValueError(f"unsupported dataset {value!r}; expected one of: {supported}") from error
 
 
 @dataclass(frozen=True)

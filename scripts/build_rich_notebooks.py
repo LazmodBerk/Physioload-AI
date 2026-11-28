@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import json
 import hashlib
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,7 +33,7 @@ def code_cell(text: str) -> dict:
     }
 
 
-BOOTSTRAP = """# FaceQR ile ayni ortam sozlesmesi: kod runtime/git'ten, veri ve cikti Drive'dan.
+BOOTSTRAP = """# Kod runtime/git'ten; veri ve kalici ciktilar Google Drive'dan.
 import os
 from pathlib import Path
 import shutil
@@ -46,12 +46,22 @@ if "google.colab" in sys.modules:
     try:
         from google.colab import drive
         drive.mount("/content/drive")
-        drive_root = Path("/content/drive/MyDrive/PhysioLoad_AI_Project")
-        if not drive_root.exists():
-            print("UYARI: Paylasilan PhysioLoad_AI_Project klasoru bulunamadi.")
-            drive_root.mkdir(parents=True, exist_ok=True)
     except Exception as error:
-        print("Drive baglanamadi; ciktilar bu oturumla sinirli kalacak:", error)
+        raise RuntimeError(
+            "Google Drive baglanamadi. Veri ve ciktilarin gecici Colab diskine "
+            "yazilmasini onlemek icin calisma durduruldu."
+        ) from error
+
+    drive_project = os.environ.get("PHYSIOLOAD_DRIVE_PROJECT", "PhysioLoad_AI_Project").strip()
+    drive_root = Path("/content/drive/MyDrive") / drive_project
+    drive_root.mkdir(parents=True, exist_ok=True)
+    if not os.access(drive_root, os.W_OK):
+        raise PermissionError(f"Drive proje klasorune yazilamiyor: {drive_root}")
+
+    # Alt surecler (ornegin scripts/run_all_notebooks.py) de ayni Drive
+    # sozlesmesini kullansin.
+    os.environ["PHYSIOLOAD_ARTIFACTS_ROOT"] = str(drive_root)
+    os.environ["PHYSIOLOAD_DATA_ROOT"] = str(drive_root)
 
     code_root = Path("/content/physioload-ai")
     repo_url = os.environ.get("PHYSIOLOAD_REPO_URL", "").strip()
@@ -93,9 +103,19 @@ if str(code_root) not in sys.path:
     sys.path.insert(0, str(code_root))
 
 from physioload_env import setup_environment
-env = setup_environment(root=code_root, artifacts_root=drive_root)
+env = setup_environment(
+    root=code_root,
+    artifacts_root=drive_root,
+    data_root=drive_root,
+    per_user_dirs=(drive_root is not None),
+)
+if "google.colab" in sys.modules:
+    if env.artifacts_root != drive_root or env.data_root != drive_root:
+        raise RuntimeError("Colab veri/cikti kokleri Google Drive'a cozumlenmedi.")
 print("Ortam basariyla yuklendi:")
 print(env.summary())
+print("Kalici veri     :", env.data_root / "data")
+print("Kalici ciktilar :", env.user_root / "outputs")
 """
 
 ARCH_NOTE = """## Mimari Sozlesme ve Arastirma Ilkeleri
@@ -170,12 +190,15 @@ print("\\nOrtam ve temel karar mekanizmasi basariyla dogrulandi.")
     # -------------------------------------------------------------------------
     "01_dataset_inventory.ipynb": [
         md_cell("""# 01 — Veri Seti ve Referans Envanteri (Katman 1)
-Fit3D ve Human3.6M erisimini, lisans kanitlarini, kisi/deneme/kamera kimliklerini ve
+Fit3D, Human3.6M ve MPI-INF-3DHP erisimini, lisans kanitlarini, kisi/deneme/kamera kimliklerini ve
 ayri referans hattini G1 gereksinimine uygun olarak denetler."""),
         md_cell(ARCH_NOTE),
         code_cell(BOOTSTRAP),
         code_cell("""import pandas as pd
-from physioload.data import SampleRecord, dataset_fingerprint, group_split, assert_no_group_leakage
+from physioload.data import (
+    CANONICAL_DATASETS, SampleRecord, assert_no_group_leakage,
+    canonical_dataset_name, dataset_fingerprint, group_split,
+)
 from physioload_env import write_manifest
 
 # Envanter sutun yapisi (G1 Gereksinimi)
@@ -186,40 +209,23 @@ columns = [
 ]
 inventory_path = env.metadata_dir / 'dataset_inventory.csv'
 
-# Eger envanter mevcut degilse, protokol uyumlu ornek sentetik envanter olustur
-if not inventory_path.exists() or pd.read_csv(inventory_path).empty:
-    sample_rows = []
-    # 3 farkli durus, 5 kisi, 30 goruntu adayi (Proje Plani Is Paketi 2)
-    subjects = ['S01', 'S02', 'S03', 'S04', 'S05']
-    poses = ['squat_hold', 'standing_neutral', 'forward_bend']
-    cameras = ['cam_sagittal', 'cam_frontal']
-    
-    idx = 1
-    for s in subjects:
-        for p in poses:
-            for c in cameras:
-                sample_rows.append({
-                    'image_id': f'img_{idx:03d}',
-                    'dataset': 'Fit3D' if idx % 2 == 0 else 'Human3.6M',
-                    'subject_id': s,
-                    'trial_id': f'trial_{s}_{p}',
-                    'camera_id': c,
-                    'frame_index': idx * 10,
-                    'image_path': f'data/samples/{s}_{p}_{c}_{idx:03d}.png',
-                    'pose_label': p,
-                    'view_label': 'sagittal' if 'sagittal' in c else 'frontal',
-                    'reference_path': f'data/references/{s}_{p}_{idx:03d}_3d.json',
-                    'reference_role': 'evaluation_only',
-                    'static_eligibility': True,
-                    'license_evidence': 'Academic_Access_Approved',
-                })
-                idx += 1
-    inventory = pd.DataFrame(sample_rows)
-    inventory.to_csv(inventory_path, index=False)
-    print(f"Yeni ornek envanter olusturuldu: {inventory_path} ({len(inventory)} kayit)")
-else:
-    inventory = pd.read_csv(inventory_path)
-    print(f"Mevcut envanter okundu: {len(inventory)} kayit")
+# Veri setlerinin lisansli klasor yapisini tahmin ederek sahte kayit uretme.
+# Envanter yoksa doldurulacak bos sablonu kalici veri kokune birak ve dur.
+if not inventory_path.exists():
+    pd.DataFrame(columns=columns).to_csv(inventory_path, index=False)
+    raise FileNotFoundError(
+        f"Envanter bulunamadi. Drive'a bos sablon yazildi: {inventory_path}. "
+        "Lisansli ham dosyalari data/raw/fit3d, data/raw/human36m veya "
+        "data/raw/mpi_inf_3dhp altina "
+        "koyup bu sablonu gercek kisi/deneme/kamera bilgileriyle doldurun."
+    )
+
+inventory = pd.read_csv(inventory_path)
+if inventory.empty:
+    raise ValueError(f"Drive envanteri bos; gercek kayitlari ekleyin: {inventory_path}")
+inventory['dataset'] = inventory['dataset'].map(canonical_dataset_name)
+print(f"Drive envanteri okundu: {inventory_path} ({len(inventory)} kayit)")
+print("Desteklenen veri setleri:", ", ".join(CANONICAL_DATASETS))
 
 inventory.head(6)
 """),

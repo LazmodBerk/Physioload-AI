@@ -11,7 +11,7 @@ if [[ "${1:-}" == "--skip-install" ]]; then
 fi
 
 for directory in \
-  data/raw/fit3d data/raw/human36m data/raw/other data/metadata \
+  data/raw/fit3d data/raw/human36m data/raw/mpi_inf_3dhp data/raw/other data/metadata \
   data/interim/static_frames data/processed data/splits \
   models/checkpoints models/calibrators \
   outputs/predictions outputs/metrics outputs/figures outputs/reports outputs/logs

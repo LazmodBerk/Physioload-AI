@@ -4,7 +4,7 @@ project:
   processed_version: v1
 
 data:
-  datasets: [fit3d, human36m]
+  datasets: [fit3d, human36m, mpi_inf_3dhp]
   static_pose_min_count: 3
   split_unit: subject
   train_fraction: 0.70

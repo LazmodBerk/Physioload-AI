@@ -25,11 +25,24 @@ sayede sistem şimdi çalışır. GitHub deposu açıldığında `.env` veya Col
 üzerinden repo URL'si tanımlanarak FaceQR'daki kod-Git/veri-Drive düzenine tam
 geçiş yapılır.
 
+Varsayılan kalıcı kök
+`/content/drive/MyDrive/PhysioLoad_AI_Project` dizinidir. Farklı bir klasör adı
+kullanılacaksa ilk hücreden önce `PHYSIOLOAD_DRIVE_PROJECT` ortam değişkenini
+ayarlayın. Drive bağlanamaz veya yazılamazsa notebook geçici diske düşmek yerine
+açık hata ile durur.
+
 ## Günlük kullanım
 
 Notebook'ları numara sırasıyla çalıştırın. Veri ve ayrımlar ortak klasörde,
 checkpoint ve çıktılar `users/berk-can/` altında saklanır. Runtime kopsa bile
 Drive çıktıları kalır.
+
+İlk gerçek veri çalışmasından önce lisanslı dosyaları Drive'da
+`data/raw/fit3d/`, `data/raw/human36m/` ve/veya `data/raw/mpi_inf_3dhp/`
+altına yerleştirin. Ardından
+`data/metadata/dataset_inventory.csv` dosyasını gerçek kişi, deneme, kamera ve
+göreli dosya yollarıyla doldurun. `01_dataset_inventory.ipynb`, dosya yoksa boş
+şablonu oluşturur; uydurma veri kaydı üretmez.
 
 Eğitimden önce şunları doğrulayın:
 
