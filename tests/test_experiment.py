@@ -29,6 +29,7 @@ def test_run_records_required_provenance_and_metrics(tmp_path: Path):
     (root / "physioload").mkdir(parents=True)
     (root / "physioload_env.py").touch()
     env = setup_environment(root=root, user="berk-can")
+    assert (env.raw_dir / "mpi_inf_3dhp").is_dir()
     (env.splits_dir / "train.txt").write_text("S01\n", encoding="utf-8")
 
     run = start_run(

@@ -7,7 +7,7 @@ PhysioLoad_AI_Project/
 ├── code/
 │   └── physioload-source.zip
 ├── data/
-│   ├── raw/{fit3d,human36m,other}/
+│   ├── raw/{fit3d,human36m,mpi_inf_3dhp,other}/
 │   ├── metadata/
 │   ├── interim/static_frames/
 │   ├── processed/v1/

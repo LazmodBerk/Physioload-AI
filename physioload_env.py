@@ -281,6 +281,7 @@ class Environment:
         for directory in (
             self.raw_dir / "fit3d",
             self.raw_dir / "human36m",
+            self.raw_dir / "mpi_inf_3dhp",
             self.raw_dir / "other",
             self.metadata_dir,
             self.interim_dir / "static_frames",

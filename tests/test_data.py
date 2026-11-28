@@ -1,6 +1,12 @@
 import pytest
 
-from physioload.data import SampleRecord, assert_no_group_leakage, group_split
+from physioload.data import (
+    CANONICAL_DATASETS,
+    SampleRecord,
+    assert_no_group_leakage,
+    canonical_dataset_name,
+    group_split,
+)
 
 
 def record(subject: str, index: int) -> SampleRecord:
@@ -18,4 +24,25 @@ def test_leakage_check_rejects_overlap():
     row = record("same", 1)
     with pytest.raises(ValueError):
         assert_no_group_leakage({"train": [row], "validation": [row], "test": []})
+
+
+@pytest.mark.parametrize(
+    ("alias", "expected"),
+    [
+        ("Fit3D", "Fit3D"),
+        ("human36m", "Human3.6M"),
+        ("H36M", "Human3.6M"),
+        ("MPI-INF-3DHP", "MPI-INF-3DHP"),
+        ("mpi_inf_3dhp", "MPI-INF-3DHP"),
+        ("3dhp", "MPI-INF-3DHP"),
+    ],
+)
+def test_dataset_aliases_are_canonical(alias: str, expected: str):
+    assert canonical_dataset_name(alias) == expected
+    assert expected in CANONICAL_DATASETS
+
+
+def test_unknown_dataset_is_rejected():
+    with pytest.raises(ValueError, match="unsupported dataset"):
+        canonical_dataset_name("unknown")
 
