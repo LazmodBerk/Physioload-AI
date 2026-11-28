@@ -29,6 +29,9 @@ Thumbs.db
 .physioload_user
 
 # Licensed/private datasets
+data/archives/**
+!data/archives/
+!data/archives/.gitkeep
 data/raw/**
 !data/raw/**/
 !data/raw/**/.gitkeep

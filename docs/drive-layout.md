@@ -7,7 +7,9 @@ PhysioLoad_AI_Project/
 ├── code/
 │   └── physioload-source.zip
 ├── data/
-│   ├── raw/{fit3d,human36m,mpi_inf_3dhp,other}/
+│   ├── archives/{fit3d,human36m,mpi_inf_3dhp}.tar[.gz]
+│   ├── archives/*.tar[.gz].sha256          # istege bagli checksum
+│   ├── raw/                                # eski/dogrudan yerlesim (opsiyonel)
 │   ├── metadata/
 │   ├── interim/static_frames/
 │   ├── processed/v1/
@@ -21,4 +23,10 @@ PhysioLoad_AI_Project/
 `code/physioload-source.zip`, özel GitHub deposu hazır olana kadar Colab için
 çalışır kaynak paketidir. Git deposu bağlandığında notebook bootstrap'ı repo
 URL'sini tercih eder; veri ve deney çıktıları Drive'da kalmaya devam eder.
+
+Notebook'lar kanonik adli dataset arsivlerini once yerel cache'e kopyalar,
+SHA-256 degerini dogrular ve guvenli bicimde acar. Colab varsayilan cache'i
+`/content/physioload-data`, yerel varsayilan cache ise
+`~/.cache/physioload` dizinidir. Metadata, split ve deney ciktilari Drive'da
+kalir; yalnizca lisansli ham dataset dosyalari calisma diskine acilir.
 

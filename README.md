@@ -35,7 +35,7 @@ physioload_env.py              ortam, Drive, kullanıcı ve sürüm yönetimi
 physioload/                    yeniden kullanılabilir araştırma kodu
 configs/                       deney ve Quality Gate ayarları
 data/
-  raw/{fit3d,human36m,mpi_inf_3dhp,other}  lisanslı ham veri; Git'e girmez
+  archives/{fit3d,human36m,mpi_inf_3dhp}.tar[.gz]  lisanslı veri; Git'e girmez
   metadata/                    kişi/deneme/kamera/referans envanteri
   interim/static_frames/       aday sabit kareler
   processed/<version>/         ortak biçime dönüştürülmüş veri
@@ -60,7 +60,9 @@ docs/                          mimari, veri erişimi ve kullanım kılavuzları
 8. `07_physical_validity_and_impact_map.ipynb` — fiziksel geçerlilik ve Hata Etki Haritası
 9. `08_evaluation_reporting.ipynb` — A0–A4, üç durumlu kararlar ve risk-kapsama raporu
 
-`01`, Drive'daki `data/metadata/dataset_inventory.csv` dosyasını okur ve
+Notebook'lar Drive'daki kanonik dataset arsivlerini once checksum dogrulamali
+yerel cache'e kopyalayip guvenli bicimde acar. `01`, Drive'daki
+`data/metadata/dataset_inventory.csv` dosyasını okur ve
 `Fit3D`, `Human3.6M`, `MPI-INF-3DHP` adlarını ortak biçime getirir. Dosya
 yoksa boş bir şablon oluşturur ve gerçek kişi/deneme/kamera bilgileri girilene
 kadar çalışmayı durdurur; lisanslı veri setleri için sahte envanter üretmez.

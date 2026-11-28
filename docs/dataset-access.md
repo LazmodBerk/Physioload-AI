@@ -7,10 +7,9 @@ kullanım koşulları araştırmacı tarafından resmi kaynaklardan tamamlanmal�
 ## Beklenen yerleşim
 
 ```text
-data/raw/fit3d/
-data/raw/human36m/
-data/raw/mpi_inf_3dhp/
-data/raw/other/
+data/archives/fit3d.tar.gz
+data/archives/human36m.tar.gz
+data/archives/mpi_inf_3dhp.tar.gz
 data/metadata/dataset_inventory.csv
 ```
 
@@ -19,7 +18,13 @@ erişim ve kullanım koşulları kabul edilerek edinilmelidir.
 
 Envanterde `MPI-INF-3DHP`, `mpi_inf_3dhp` veya `3dhp` yazılabilir; kod bunları
 tek bir `MPI-INF-3DHP` etiketine dönüştürür. Ham dosya dizini her durumda
-`data/raw/mpi_inf_3dhp/` olarak kalır.
+yerel cache'te `data/raw/mpi_inf_3dhp/` olarak kalır.
+
+Drive'daki desteklenen kanonik arsiv adlari `fit3d.tar[.gz]`,
+`human36m.tar[.gz]` ve `mpi_inf_3dhp.tar[.gz]` seklindedir. Istenirse arsivin
+yanina tam SHA-256 degerini iceren `<arsiv-adi>.sha256` dosyasi konabilir.
+Notebook arsivi Drive uzerinde acmaz; once yerel cache'e kopyalar, checksum'i
+dogrular ve path traversal veya link iceren guvensiz arsivleri reddeder.
 
 `dataset_inventory.csv` için önerilen sütunlar:
 

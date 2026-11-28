@@ -38,7 +38,8 @@ checkpoint ve çıktılar `users/berk-can/` altında saklanır. Runtime kopsa bi
 Drive çıktıları kalır.
 
 İlk gerçek veri çalışmasından önce lisanslı dosyaları Drive'da
-`data/raw/fit3d/`, `data/raw/human36m/` ve/veya `data/raw/mpi_inf_3dhp/`
+`data/archives/fit3d.tar.gz`, `data/archives/human36m.tar.gz` ve/veya
+`data/archives/mpi_inf_3dhp.tar.gz`
 altına yerleştirin. Ardından
 `data/metadata/dataset_inventory.csv` dosyasını gerçek kişi, deneme, kamera ve
 göreli dosya yollarıyla doldurun. `01_dataset_inventory.ipynb`, dosya yoksa boş
