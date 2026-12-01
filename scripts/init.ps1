@@ -17,7 +17,7 @@ foreach ($Directory in $Directories) {
 }
 
 if (-not (Test-Path (Join-Path $VenvDir "Scripts/python.exe"))) {
-    py -3.11 -m venv $VenvDir
+    py -3.13 -m venv $VenvDir
 }
 
 $Python = Join-Path $VenvDir "Scripts/python.exe"
