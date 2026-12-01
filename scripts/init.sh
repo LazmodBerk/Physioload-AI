@@ -3,7 +3,7 @@ set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VENV_DIR="$PROJECT_ROOT/.venv"
-PYTHON="${PYTHON:-python3.11}"
+PYTHON="${PYTHON:-python3.13}"
 SKIP_INSTALL=0
 
 if [[ "${1:-}" == "--skip-install" ]]; then
