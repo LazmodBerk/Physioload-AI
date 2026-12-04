@@ -18,7 +18,17 @@ ENV = setup_environment(root=ROOT)
 OUTPUT_DIR = ENV.logs_dir / "executed_notebooks" / ENV.processed_version
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-ep = ExecutePreprocessor(timeout=600, kernel_name="python3")
+TIMEOUTS = {
+    "00_environment_check.ipynb": 600,
+    "01_dataset_inventory.ipynb": 21600,
+    "02_static_frame_selection.ipynb": 21600,
+    "03_pose_model_benchmark.ipynb": 21600,
+    "04_biomechanics.ipynb": 3600,
+    "05_uncertainty_propagation.ipynb": 21600,
+    "06_quality_gate_training.ipynb": 3600,
+    "07_physical_validity_and_impact_map.ipynb": 3600,
+    "08_evaluation_reporting.ipynb": 3600,
+}
 
 success_count = 0
 failed_count = 0
@@ -27,6 +37,7 @@ for nb_path in sorted(NB_DIR.glob("*.ipynb")):
     print(f"Calistiriliyor: {nb_path.name} ...")
     try:
         nb = nbformat.read(nb_path, as_version=4)
+        ep = ExecutePreprocessor(timeout=TIMEOUTS.get(nb_path.name, 3600), kernel_name="python3")
         ep.preprocess(nb, {"metadata": {"path": str(NB_DIR)}})
         output_path = OUTPUT_DIR / f"{nb_path.stem}.executed.ipynb"
         nbformat.write(nb, output_path)
