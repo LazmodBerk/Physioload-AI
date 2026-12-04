@@ -33,7 +33,8 @@ ablations:
       Anatomik uzunluk oranı ve simetri tutarsızlıkları tespit edildiğinde
       ilgili ölçümler reddedilir. Geçerlilik kararı kural tabanlıdır.
     filters: ["geometric_consistency"]
-    length_ratio_tolerance: 0.30   # Beklenen segment uzunluğundan maksimum sapma oranı
+    # Nihai değer validation bölümünde seçilir ve thresholds.json içinde dondurulur.
+    length_ratio_tolerance: null
 
   A3:
     name: "Birleşik güvenilirlik puanı"
