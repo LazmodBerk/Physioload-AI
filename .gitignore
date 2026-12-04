@@ -32,6 +32,7 @@ Thumbs.db
 data/archives/**
 !data/archives/
 !data/archives/.gitkeep
+data/local-runtime/**
 data/raw/**
 !data/raw/**/
 !data/raw/**/.gitkeep
@@ -57,6 +58,8 @@ outputs/**
 
 # Runtime packages
 *.zip
+*.tar
+*.tar.gz
 *.pt
 *.pth
 *.onnx

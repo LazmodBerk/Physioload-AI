@@ -46,7 +46,7 @@ def test_run_records_required_provenance_and_metrics(tmp_path: Path):
     config = json.loads(run.config_path.read_text(encoding="utf-8"))
     metrics = json.loads(run.metrics_path.read_text(encoding="utf-8"))
     assert config["status"] == "completed"
-    assert config["data_version"] == "v1"
+    assert config["data_version"] == "v2"
     assert config["split_hash"] != "(none)"
     assert config["thresholds"] == {"severe_error_deg": 10.0}
     assert metrics["synthetic_only"] is True

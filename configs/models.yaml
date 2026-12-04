@@ -26,10 +26,12 @@ backends:
     coordinate_space: "image_pixels"
     note: >
       RTMPose COCO-17 iskelet şeması MediaPipe-33'ten farklıdır. Karşılaştırma
-      için landmark_mapper aracılığıyla ortak physioload_17 şemasına dönüştürülür.
+      için physioload.landmarks aracılığıyla ortak physioload_17 şemasına dönüştürülür.
 
 # Ortak landmark şeması: physioload_17
-# MediaPipe-33 ve COCO-17 eşleştirmesi landmark_mapper.py tarafından yapılır.
+# MediaPipe-33 ve COCO-17 eşleştirmesi physioload.landmarks tarafından yapılır.
+# COCO-17'de bulunmayan topuk/ayak ucu noktaları NaN + observed=false olarak
+# saklanır; bu noktalar iki modelin ortak doğruluk karşılaştırmasına girmez.
 # Referanslar poz modelinin girdisi değildir.
 common_schema:
   name: "physioload_17"

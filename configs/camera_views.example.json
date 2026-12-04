@@ -1,0 +1,8 @@
+{
+  "_description": "Kamera kimliği başına, hedef ölçüm düzlemine doğrulanmış sapma derecesi. Gerçek kalibrasyon incelemesi olmadan sayı eklemeyin.",
+  "_key_format": "<dataset>::<camera_id>",
+  "_examples_only_do_not_use_as_measurements": {
+    "Fit3D::cam_0": null,
+    "MPI-INF-3DHP::video_0": null
+  }
+}

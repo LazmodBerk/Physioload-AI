@@ -7,13 +7,12 @@ PhysioLoad_AI_Project/
 ├── code/
 │   └── physioload-source.zip
 ├── data/
-│   ├── archives/{fit3d,human36m,mpi_inf_3dhp}.tar[.gz]
-│   ├── archives/*.tar[.gz].sha256          # istege bagli checksum
-│   ├── raw/                                # eski/dogrudan yerlesim (opsiyonel)
+│   ├── archives/{fit3d.tar.gz,mpi_inf_3dhp.tar}
+│   ├── raw/{fit3d,mpi_inf_3dhp,other}/
 │   ├── metadata/
 │   ├── interim/static_frames/
-│   ├── processed/v1/
-│   └── splits/v1/
+│   ├── processed/v2/
+│   └── splits/v2/
 ├── references/
 └── users/berk-can/
     ├── models/{checkpoints,calibrators}/
@@ -24,9 +23,11 @@ PhysioLoad_AI_Project/
 çalışır kaynak paketidir. Git deposu bağlandığında notebook bootstrap'ı repo
 URL'sini tercih eder; veri ve deney çıktıları Drive'da kalmaya devam eder.
 
-Notebook'lar kanonik adli dataset arsivlerini once yerel cache'e kopyalar,
-SHA-256 degerini dogrular ve guvenli bicimde acar. Colab varsayilan cache'i
-`/content/physioload-data`, yerel varsayilan cache ise
-`~/.cache/physioload` dizinidir. Metadata, split ve deney ciktilari Drive'da
-kalir; yalnizca lisansli ham dataset dosyalari calisma diskine acilir.
+Human3.6M erişim izni alınana kadar aktif veri ağacında bulunmaz. Paylaşılan
+arşiv klasörü My Drive'a kısayol olarak eklenebilir; alternatif olarak
+`PHYSIOLOAD_DATASET_ARCHIVE_ROOT` arşivlerin bulunduğu dizini gösterir.
+Arşivler çalışma öncesinde yerel runtime diskine kopyalanır ve
+`/content/physioload-data/data/raw/<version>/<dataset>` altında çıkarılır. Drive'da
+ham çıkarılmış kopya oluşturulmaz; yalnız arşiv ve türetilmiş deney çıktıları
+kalıcıdır.
 
