@@ -12,6 +12,7 @@ from typing import Iterable
 import numpy as np
 
 CANONICAL_DATASETS = ("Fit3D", "Human3.6M", "MPI-INF-3DHP")
+ACTIVE_DATASETS = ("Fit3D", "MPI-INF-3DHP")
 RAW_DATASET_DIRECTORIES = ("fit3d", "human36m", "mpi_inf_3dhp")
 _DATASET_ALIASES = {
     "fit3d": "Fit3D",
