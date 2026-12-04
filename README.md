@@ -13,7 +13,9 @@ reddedilir.
 FaceQR ile aynı çalışma ilkeleri korunur:
 
 - Kod yerel Git çalışma ağacında veya Colab runtime'ında çalışır.
-- Veri, checkpoint ve deney çıktıları Google Drive'da kalıcıdır.
+- Lisanslı TAR arşivleri, checkpoint'ler ve deney çıktıları Google Drive'da
+  kalıcıdır. Çalışma sırasında TAR önce yerel runtime diskine kopyalanır ve ham
+  veri yerelde çıkarılır; poz/ölçüm işlemleri Drive mount üzerinden yapılmaz.
 - İşlenmiş veri `data/processed/<sürüm>` ve ayrımlar
   `data/splits/<sürüm>` altında manifest ile sürümlenir.
 - Colab çıktıları `users/berk-can/` altında kişiye özel tutulur.
@@ -35,8 +37,9 @@ physioload_env.py              ortam, Drive, kullanıcı ve sürüm yönetimi
 physioload/                    yeniden kullanılabilir araştırma kodu
 configs/                       deney ve Quality Gate ayarları
 data/
-  archives/{fit3d,human36m,mpi_inf_3dhp}.tar[.gz]  lisanslı veri; Git'e girmez
-  metadata/                    kişi/deneme/kamera/referans envanteri
+  archives/{fit3d.tar.gz,mpi_inf_3dhp.tar}  Drive'daki lisanslı arşivler
+  raw/{fit3d,mpi_inf_3dhp,other}  aktif lisanslı ham veri; Git'e girmez
+  metadata/<version>/          kişi/deneme/kamera/referans envanteri
   interim/static_frames/       aday sabit kareler
   processed/<version>/         ortak biçime dönüştürülmüş veri
   splits/<version>/            kişi/deneme ayrımları
@@ -50,26 +53,40 @@ docs/                          mimari, veri erişimi ve kullanım kılavuzları
 
 ## Notebook sırası
 
-1. `00_environment_check.ipynb` — ortam, GPU, Drive ve yollar
-2. `01_dataset_inventory.ipynb` — Fit3D/Human3.6M/MPI-INF-3DHP envanteri ve lisans kaydı
-3. `02_static_frame_selection.ipynb` — düşük hareketli sabit kare seçimi
-4. `03_pose_model_benchmark.ipynb` — MediaPipe ve RTMPose karşılaştırması
-5. `04_biomechanics.ipynb` — açı, yönelim, asimetri, yaklaşık CoM ve koşullu moment
-6. `05_uncertainty_propagation.ipynb` — landmark bozunumu ve Monte Carlo analizi
-7. `06_quality_gate_training.ipynb` — ölçüm duyarlılığı destekli güvenilirlik kalibrasyonu
-8. `07_physical_validity_and_impact_map.ipynb` — fiziksel geçerlilik ve Hata Etki Haritası
-9. `08_evaluation_reporting.ipynb` — A0–A4, üç durumlu kararlar ve risk-kapsama raporu
+1. `00_environment_check.ipynb` — ortam, Drive görünürlüğü ve bilimsel sözleşme
+2. `01_dataset_inventory.ipynb` — Drive TAR doğrulama, güvenli çıkarma, Fit3D/MPI-INF-3DHP envanteri ve kişi bazlı ayrım
+3. `02_static_frame_selection.ipynb` — gerçek video/görüntü dizilerinde düşük hareketli kare seçimi
+4. `03_pose_model_benchmark.ipynb` — aynı gerçek karelerde ortak `physioload_17` şeması, 3B→2B kamera izdüşümü, MediaPipe/RTMPose PCK ve hız karşılaştırması
+5. `04_biomechanics.ipynb` — gerçek tahminlerden açı, yönelim, asimetri, yaklaşık CoM ve fiziksel olarak koşullu moment
+6. `05_uncertainty_propagation.ipynb` — train referans hatasından bozunum büyüklüğü ve gerçek ölçüm bazlı Monte Carlo
+7. `06_quality_gate_training.ipynb` — train kalibrasyonu ve yalnız validation üzerinde A2/A3/A4 eşik seçimi
+8. `07_physical_validity_and_impact_map.ipynb` — dondurulmuş eşiklerle bağımsız ölçüm kararları
+9. `08_evaluation_reporting.ipynb` — yalnız test üzerinde A0–A4, risk-kapsama, durum/gerekçe doğruluğu ve köken bilgili HTML/JSON raporu
 
-Notebook'lar Drive'daki kanonik dataset arsivlerini once checksum dogrulamali
-yerel cache'e kopyalayip guvenli bicimde acar. `01`, Drive'daki
-`data/metadata/dataset_inventory.csv` dosyasını okur ve
-`Fit3D`, `Human3.6M`, `MPI-INF-3DHP` adlarını ortak biçime getirir. Dosya
-yoksa boş bir şablon oluşturur ve gerçek kişi/deneme/kamera bilgileri girilene
-kadar çalışmayı durdurur; lisanslı veri setleri için sahte envanter üretmez.
+Aktif veri sürümü Fit3D ve MPI-INF-3DHP kullanır. Human3.6M erişim izni
+alınmadığı için mevcut deney kapsamı dışındadır. Drive arşiv klasöründe
+`fit3d.tar.gz` ve `mpi_inf_3dhp.tar` beklenir. Paylaşılan klasörü My Drive'a
+kısayol olarak ekleyin veya `PHYSIOLOAD_DATASET_ARCHIVE_ROOT` ile arşiv
+dizinini belirtin. Yaklaşık 36 GB arşiv yanlışlıkla kopyalanıp açılmasın diye
+yerel hazırlama yalnız `PHYSIOLOAD_STAGE_AND_EXTRACT=1` ile başlar. Varsayılan
+yerel kök Colab'da `/content/physioload-data` dizinidir. Her TAR SHA-256 ile
+doğrulanmış yerel cache'e kopyalandıktan sonra güvenli biçimde yerelde çıkarılır;
+çıkarılmış veri ve yerel TAR cache'i runtime boyunca yeniden kullanılabilir.
+Gerçek lisans/erişim kaydı `PHYSIOLOAD_LICENSE_EVIDENCE` ile verilmelidir.
 
-`06` ve `08` içindeki mevcut sayısal örnekler yalnızca sentetik akış
-doğrulamasıdır. Kayıtlara `synthetic_only: true` olarak yazılır ve gerçek veri
-deneyi ya da yöntem üstünlüğü kanıtı olarak kullanılamaz.
+`06` çalıştırılmadan önce ağır hata tanımı `PHYSIOLOAD_SEVERE_ERROR_DEG` ile,
+seçimin literatür/veri uygunluğu gerekçesi ise
+`PHYSIOLOAD_THRESHOLD_JUSTIFICATION` ile kaydedilir. Yapılandırmadaki 10°
+yalnız başlangıç protokol değeridir; doğrulanmış klinik standart değildir.
+Kamera/ölçüm düzlemi uygunluğu tahmin edilmez: doğrulanmış kamera sapmalarını
+`{"Fit3D::cam_0": 0.0, "MPI-INF-3DHP::video_0": 12.5}` biçimindeki bir JSON
+dosyasında tutup yolunu `PHYSIOLOAD_CAMERA_VIEW_MAP` ile vermek zorunludur.
+Kaynak paket Git checkout değilse nihai rapor için kaynak commit kimliği
+`PHYSIOLOAD_GIT_COMMIT` ile açıkça verilmelidir.
+
+Notebooklar arası çıktılar CSV/JSON/joblib olarak kalıcı alana yazılır. `06`
+eşikleri validation'da dondurur; `08` test bölümünde eşik seçmez. Nihai rapor
+`outputs/reports/<version>/physioload_a0_a4_report.html` ve aynı adlı JSON yan dosyasıdır.
 
 Tüm notebook'ları toplu çalıştıran `scripts/run_all_notebooks.py`, kaynak
 notebook'ları değiştirmez. Çalıştırılmış kopyaları Drive'da
@@ -121,7 +138,7 @@ source .venv/bin/activate
 jupyter lab
 ```
 
-Sadece iskeleti hızlı doğrulamak için:
+Kod çekirdeğini hızlı doğrulamak için:
 
 ```powershell
 python scripts/smoke_test.py
