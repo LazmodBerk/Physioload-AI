@@ -7,7 +7,9 @@ Tek RGB görüntüsünde landmark konum hatalarının farklı statik biyomekanik
 
 ## Deney sırası
 
-1. Fit3D, Human3.6M ve MPI-INF-3DHP erişim, lisans, kamera ve referans uygunluğunu doğrula.
+1. Fit3D ve MPI-INF-3DHP erişim, lisans, kamera ve referans uygunluğunu doğrula.
+   Human3.6M erişim izni alınana kadar deney kapsamı dışındadır ve hiçbir
+   sonuçta kullanılmış gibi gösterilmez.
 2. MediaPipe ile RTMPose modellerini aynı görüntüler ve ortak landmark şemasıyla
    karşılaştır.
 3. Referans 3B noktaları ilgili kamera düzlemine izdüşürerek eşdeğer 2B

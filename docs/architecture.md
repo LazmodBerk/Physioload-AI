@@ -67,7 +67,9 @@ AYRI DOĞRULAMA HATTI:
 ## 3. Katmanların Teknik Tasarımı
 
 ### Katman 1 — Veri Yönetimi ve Statik Görüntü Hazırlama
-- **Veri Kümeleri:** Fit3D, Human3.6M ve MPI-INF-3DHP temel adaylardır. OpenCap yöntemsel dayanak olarak incelenir.
+- **Aktif Veri Kümeleri:** Fit3D ve MPI-INF-3DHP. Human3.6M erişim izni
+  alınamadığı için mevcut deney sürümünde kapsam dışıdır. OpenCap yöntemsel
+  dayanak olarak incelenir.
 - **Standart Kayıt Yapısı:** `image_id`, `dataset`, `subject_id`, `trial_id`, `camera_id`, `frame_index`, `image_path`, `pose_label`, `view_label`, `reference_path`, `reference_role` (`evaluation_only`), `static_eligibility`.
 - **Kritik Kural:** Referans eklem verisi tahmin sırasında poz modeline verilmez; yalnızca değerlendirme hattında kullanılır.
 
