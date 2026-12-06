@@ -3,7 +3,11 @@ from __future__ import annotations
 import pytest
 
 from physioload.dataset_sources import ARCHIVE_SPECS
-from physioload.drive_archives import drive_folder_id, match_drive_archive_listing
+from physioload.drive_archives import (
+    drive_folder_id,
+    locate_mounted_drive_archives,
+    match_drive_archive_listing,
+)
 
 
 def _items():
@@ -33,3 +37,14 @@ def test_rejects_wrong_drive_archive_size():
 def test_rejects_missing_drive_archive():
     with pytest.raises(FileNotFoundError, match="arşiv yok"):
         match_drive_archive_listing(_items()[:1])
+
+
+def test_locates_archives_in_mounted_drive_tree(tmp_path):
+    archive_dir = tmp_path / "PhysioLoad_AI_Project" / "data" / "archives"
+    archive_dir.mkdir(parents=True)
+    for spec in ARCHIVE_SPECS:
+        (archive_dir / spec.filename).touch()
+
+    found = locate_mounted_drive_archives([tmp_path], max_depth=4)
+
+    assert found == {spec.dataset: archive_dir / spec.filename for spec in ARCHIVE_SPECS}

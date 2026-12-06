@@ -47,8 +47,9 @@ Drive çıktıları kalır.
 `01` notebooku varsayılan olarak paylaşılan Drive klasörü
 `1_Gps_is5N1IlNrHQI0mx3fGi0o5tKhTh` içindeki lisanslı arşivlere Colab hesabıyla
 erişir. Dosya adı ve boyutu doğrulandıktan sonra TAR'lar yerel runtime'a
-indirilir ve güvenli biçimde `/content/physioload-data/data/raw/v2` altında
-açılır. Sonraki notebooklar Drive mount üzerinden değil, bu yerel açılmış
+`rsync --partial` ile kopyalanır ve güvenli biçimde
+`/content/physioload-data/data/raw/v2` altında açılır. Sonraki notebooklar Drive
+mount üzerinden değil, bu yerel açılmış
 veriden çalışır. Farklı bir klasör için `PHYSIOLOAD_DRIVE_ARCHIVE_FOLDER_URL`,
 önceden bağlı yerel bir arşiv dizini için `PHYSIOLOAD_DATASET_ARCHIVE_ROOT`
 kullanılabilir.

@@ -30,10 +30,11 @@ image_id,dataset,subject_id,trial_id,camera_id,image_path,pose_label,reference_p
 ```
 
 Arşivler Drive klasörü `1_Gps_is5N1IlNrHQI0mx3fGi0o5tKhTh` içinde tutulur.
-`01` notebooku Colab'ın oturum açmış Google hesabıyla bu klasörü listeler;
-beklenen iki dosyanın adı ve tam boyutu uyuşmadan indirme veya çıkarma başlamaz.
-TAR'lar `/content/physioload-data/archives` altındaki geçici runtime diskine
-indirilir, SHA-256 ile kaydedilir ve ham veri yerel runtime diskinde çıkarılır.
+`01` notebooku Colab'ın bağlı Drive ağacında bu klasörü bulur; beklenen iki
+dosyanın adı ve tam boyutu uyuşmadan kopyalama veya çıkarma başlamaz. TAR'lar
+`rsync --partial` ile `/content/physioload-data/archives` altındaki geçici
+runtime diskine kopyalanır, SHA-256 ile kaydedilir ve ham veri yerel runtime
+diskinde çıkarılır.
 İşleme Drive mount üzerinden yapılmaz. Başarılı çıkarma sonrasında geçici TAR'lar
 varsayılan olarak silinir. Yerel çalışma kopyaları Git'e veya herkese açık
 çıktılara eklenmez; runtime sıfırlanınca yeniden hazırlanır.

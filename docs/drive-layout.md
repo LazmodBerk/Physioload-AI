@@ -27,7 +27,7 @@ Human3.6M erişim izni alınana kadar aktif veri ağacında bulunmaz. Paylaşıl
 arşiv klasörü Colab'ın oturum açmış hesabıyla klasör kimliği üzerinden okunur;
 alternatif olarak `PHYSIOLOAD_DATASET_ARCHIVE_ROOT` arşivlerin bulunduğu bağlı
 bir dizini gösterebilir. Arşivler çalışma öncesinde yerel runtime diskine
-indirilir ve
+`rsync --partial` ile kopyalanır ve
 `/content/physioload-data/data/raw/<version>/<dataset>` altında çıkarılır. Drive'da
 ham çıkarılmış kopya oluşturulmaz; yalnız arşiv ve türetilmiş deney çıktıları
 kalıcıdır.

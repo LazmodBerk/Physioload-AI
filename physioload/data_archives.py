@@ -7,6 +7,7 @@ import inspect
 import json
 import os
 import shutil
+import subprocess
 import tarfile
 import tempfile
 from dataclasses import dataclass
@@ -108,7 +109,39 @@ def stage_dataset_archive(
     if not archive.is_file():
         raise FileNotFoundError(archive)
 
-    digest = sha256_file(archive)
+    local_archives = cache_root.expanduser().resolve() / "archives"
+    local_archives.mkdir(parents=True, exist_ok=True)
+    local_archive = local_archives / archive.name
+    same_local_archive = local_archive == archive
+    source_stat = archive.stat()
+    local_stat = local_archive.stat() if local_archive.is_file() else None
+    needs_copy = not same_local_archive and (
+        local_stat is None
+        or local_stat.st_size != source_stat.st_size
+        or local_stat.st_mtime_ns != source_stat.st_mtime_ns
+    )
+    if needs_copy:
+        temporary_copy = local_archive.with_suffix(local_archive.suffix + ".partial")
+        print(f"Drive arşivi runtime diskine kopyalanıyor: {archive}")
+        if shutil.which("rsync"):
+            subprocess.run(
+                [
+                    "rsync",
+                    "-ah",
+                    "--partial",
+                    "--progress",
+                    str(archive),
+                    str(temporary_copy),
+                ],
+                check=True,
+            )
+        else:
+            shutil.copy2(archive, temporary_copy)
+        if temporary_copy.stat().st_size != source_stat.st_size:
+            raise OSError(f"yerel arşiv kopyası eksik: {archive.name}")
+        os.replace(temporary_copy, local_archive)
+
+    digest = sha256_file(local_archive)
     expected = _expected_sha256(archive)
     if expected is not None and digest != expected:
         raise ValueError(f"SHA-256 mismatch for {archive.name}: expected {expected}, got {digest}")
@@ -124,20 +157,6 @@ def stage_dataset_archive(
         )
     if destination.exists() and any(destination.iterdir()):
         raise ValueError(f"unmanaged non-empty dataset cache: {destination}")
-
-    local_archives = cache_root.expanduser().resolve() / "archives"
-    local_archives.mkdir(parents=True, exist_ok=True)
-    local_archive = local_archives / archive.name
-    same_local_archive = local_archive == archive
-    if not local_archive.exists() or (
-        not same_local_archive and sha256_file(local_archive) != digest
-    ):
-        temporary_copy = local_archive.with_suffix(local_archive.suffix + ".partial")
-        shutil.copy2(archive, temporary_copy)
-        if sha256_file(temporary_copy) != digest:
-            temporary_copy.unlink(missing_ok=True)
-            raise OSError(f"local archive copy failed checksum verification: {archive.name}")
-        os.replace(temporary_copy, local_archive)
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f".{dataset}-", dir=destination.parent) as temp_name:

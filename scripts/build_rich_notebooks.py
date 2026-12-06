@@ -193,8 +193,8 @@ print(decision)
 md("# 01 — Lisanslı arşiv doğrulama, çıkarma ve sızıntısız envanter\nDrive arşivlerini doğrular; açık onayla güvenli biçimde çıkarır ve gerçek medya envanteri oluşturur."), md(CONTRACT), code(BOOTSTRAP),
 code(r'''import pandas as pd
 from physioload.dataset_sources import ARCHIVE_SPECS, verify_archive, build_media_inventory
-from physioload.data_archives import discover_dataset_archives, stage_available_dataset_archives
-from physioload.drive_archives import download_drive_folder_archives
+from physioload.data_archives import discover_dataset_archives, stage_dataset_archive
+from physioload.drive_archives import locate_mounted_drive_archives
 
 dataset_keys = {"Fit3D": "fit3d", "MPI-INF-3DHP": "mpi_inf_3dhp"}
 versioned_raw_root = env.raw_dir / env.processed_version
@@ -209,15 +209,23 @@ else:
     archives = discover_dataset_archives(archive_root)
     missing = [dataset for dataset, key in dataset_keys.items() if key not in archives]
     if missing and "google.colab" in sys.modules:
-        local_archive_root = cache_root / "archives"
-        print("Drive klasöründeki lisanslı arşivler yerel runtime'a indiriliyor:", drive_archive_folder_url)
-        download_drive_folder_archives(drive_archive_folder_url, local_archive_root)
-        archive_root = local_archive_root
-        archives = discover_dataset_archives(archive_root)
+        mounted_roots = [
+            drive_project,
+            Path("/content/drive/MyDrive"),
+            Path("/content/drive/Shareddrives"),
+            Path("/content/drive/Shared drives"),
+        ]
+        mounted = locate_mounted_drive_archives(mounted_roots, max_depth=4)
+        archives.update({
+            "fit3d": mounted.get("Fit3D"),
+            "mpi_inf_3dhp": mounted.get("MPI-INF-3DHP"),
+        })
+        archives = {key: path for key, path in archives.items() if path is not None}
         missing = [dataset for dataset, key in dataset_keys.items() if key not in archives]
     if missing:
         raise FileNotFoundError(
-            f"Arşivler bulunamadı: {missing}. Drive klasör erişimini veya "
+            f"Bağlı Drive içinde arşivler bulunamadı: {missing}. Verilen Drive "
+            "klasörünü My Drive'a kısayol olarak ekleyin veya "
             "PHYSIOLOAD_DATASET_ARCHIVE_ROOT ayarını doğrulayın."
         )
     verified = {
@@ -231,12 +239,16 @@ else:
         "PHYSIOLOAD_DELETE_LOCAL_ARCHIVES_AFTER_EXTRACT",
         "1" if "google.colab" in sys.modules else "0",
     ) == "1"
-    staged = stage_available_dataset_archives(
-        archive_root,
-        raw_root=versioned_raw_root,
-        cache_root=cache_root,
-        delete_local_archives_after_extract=delete_local_archives,
-    )
+    staged = [
+        stage_dataset_archive(
+            archives[dataset_keys[spec.dataset]],
+            dataset=dataset_keys[spec.dataset],
+            raw_root=versioned_raw_root,
+            cache_root=cache_root,
+            delete_local_archive_after_extract=delete_local_archives,
+        )
+        for spec in ARCHIVE_SPECS
+    ]
     for item in staged:
         print(item.dataset, "yerel cache hazır", item.directory, item.sha256[:12], "reused=", item.reused)
 print("Yerel veri kökü:",versioned_raw_root)

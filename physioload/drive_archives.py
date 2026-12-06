@@ -17,6 +17,14 @@ from physioload.dataset_sources import ARCHIVE_SPECS, ArchiveSpec
 
 DRIVE_FOLDER_PATTERN = re.compile(r"(?:/folders/)?([A-Za-z0-9_-]{20,})")
 DRIVE_SOURCE_MANIFEST = ".physioload-drive-source.json"
+MOUNT_SCAN_SKIP_NAMES = {
+    ".trash",
+    "models",
+    "outputs",
+    "processed",
+    "raw",
+    "users",
+}
 
 
 def drive_folder_id(value: str) -> str:
@@ -59,6 +67,61 @@ def match_drive_archive_listing(
             raise ValueError(f"Drive dosya kimliği eksik: {spec.filename}")
         matched[spec.filename] = item
     return matched
+
+
+def locate_mounted_drive_archives(
+    roots: Iterable[Path],
+    *,
+    max_depth: int = 4,
+) -> dict[str, Path]:
+    """Find expected archives in a mounted Drive without reading file bytes."""
+
+    specs_by_name = {spec.filename: spec.dataset for spec in ARCHIVE_SPECS}
+    found: dict[str, Path] = {}
+    visited: set[Path] = set()
+
+    def scan(directory: Path, depth: int) -> None:
+        if len(found) == len(ARCHIVE_SPECS) or depth < 0:
+            return
+        try:
+            resolved = directory.resolve()
+        except OSError:
+            return
+        if resolved in visited:
+            return
+        visited.add(resolved)
+        try:
+            with os.scandir(directory) as entries:
+                items = sorted(entries, key=lambda item: item.name.lower())
+        except OSError:
+            return
+
+        child_directories: list[Path] = []
+        for item in items:
+            dataset = specs_by_name.get(item.name)
+            try:
+                if dataset and item.is_file(follow_symlinks=True):
+                    found.setdefault(dataset, Path(item.path).resolve())
+                    continue
+                if (
+                    depth > 0
+                    and item.is_dir(follow_symlinks=True)
+                    and item.name.lower() not in MOUNT_SCAN_SKIP_NAMES
+                ):
+                    child_directories.append(Path(item.path))
+            except OSError:
+                continue
+        for child in child_directories:
+            scan(child, depth - 1)
+            if len(found) == len(ARCHIVE_SPECS):
+                return
+
+    for root in roots:
+        if root is not None:
+            scan(Path(root).expanduser(), max_depth)
+        if len(found) == len(ARCHIVE_SPECS):
+            break
+    return found
 
 
 def _authenticated_drive_service():

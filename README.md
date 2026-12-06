@@ -68,8 +68,9 @@ alınmadığı için mevcut deney kapsamı dışındadır. Colab'da `01` noteboo
 `PHYSIOLOAD_DRIVE_ARCHIVE_FOLDER_URL` ile belirtilen, varsayılan kimliği
 `1_Gps_is5N1IlNrHQI0mx3fGi0o5tKhTh` olan lisanslı Drive klasörüne kullanıcının
 oturum açmış hesabıyla erişir. `fit3d.tar.gz` ve `mpi_inf_3dhp.tar` dosyalarının
-adları ve tam boyutları indirmeden önce doğrulanır. Arşivler geçici olarak
-`/content/physioload-data/archives` altına indirilir, SHA-256 kaydıyla güvenli
+adları ve tam boyutları kopyalamadan önce doğrulanır. Arşivler bağlı Drive'dan
+`rsync --partial` ile geçici olarak `/content/physioload-data/archives` altına
+kopyalanır, SHA-256 kaydıyla güvenli
 biçimde `/content/physioload-data/data/raw/v2` altında açılır ve sonraki
 notebooklar yalnız bu yerel açılmış veriyi kullanır. Colab'da başarılı çıkarma
 sonrasında geçici TAR'lar varsayılan olarak silinir; çıkarılmış veri runtime
