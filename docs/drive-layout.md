@@ -11,8 +11,8 @@ PhysioLoad_AI_Project/
 │   ├── raw/{fit3d,mpi_inf_3dhp,other}/
 │   ├── metadata/
 │   ├── interim/static_frames/
-│   ├── processed/v3/
-│   └── splits/v3/
+│   ├── processed/v4/
+│   └── splits/v4/
 ├── references/
 └── users/berk-can/
     ├── models/{checkpoints,calibrators}/

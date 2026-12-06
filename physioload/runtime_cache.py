@@ -98,7 +98,81 @@ def _bundle_new_frames(paths: Iterable[Path], checkpoint_dir: Path) -> Path | No
     return target
 
 
-def _video_candidates(path: str, stride: int) -> list[tuple[int, np.ndarray, float]]:
+def representative_inventory_subset(
+    inventory: pd.DataFrame,
+    *,
+    max_jobs_per_dataset_split: int,
+    seed: int = 42,
+) -> pd.DataFrame:
+    """Return a deterministic, subject-diverse subset of media jobs.
+
+    A job is one video or one dataset/subject/trial/camera image sequence. Jobs
+    are selected round-robin across subjects inside every dataset/split pair so
+    a file-order prefix cannot collapse the planned subject coverage.
+    """
+
+    if max_jobs_per_dataset_split < 1:
+        raise ValueError("max_jobs_per_dataset_split must be positive")
+    required = {"dataset", "split", "subject_id", "trial_id", "camera_id", "source_kind", "image_id"}
+    missing = required - set(inventory.columns)
+    if missing:
+        raise ValueError(f"inventory is missing job fields: {sorted(missing)}")
+    work = inventory.copy()
+    image_key = (
+        "images::"
+        + work.dataset.astype(str)
+        + "::"
+        + work.subject_id.astype(str)
+        + "::"
+        + work.trial_id.astype(str)
+        + "::"
+        + work.camera_id.astype(str)
+    )
+    work["_job_id"] = np.where(
+        work.source_kind.eq("video"), "video::" + work.image_id.astype(str), image_key
+    )
+    jobs = work[["_job_id", "dataset", "split", "subject_id"]].drop_duplicates()
+    jobs["_order"] = jobs._job_id.map(
+        lambda value: hashlib.sha256(f"{seed}:{value}".encode()).hexdigest()
+    )
+    selected: set[str] = set()
+    for _, group in jobs.groupby(["dataset", "split"], dropna=False, sort=True):
+        queues = {
+            str(subject): subject_rows.sort_values("_order")._job_id.tolist()
+            for subject, subject_rows in group.groupby("subject_id", dropna=False, sort=True)
+        }
+        selected_in_group = 0
+        while sum(len(queue) for queue in queues.values()) and selected_in_group < max_jobs_per_dataset_split:
+            for subject in sorted(queues):
+                if queues[subject]:
+                    selected.add(queues[subject].pop(0))
+                    selected_in_group += 1
+                    if selected_in_group >= max_jobs_per_dataset_split:
+                        break
+    subset = work[work._job_id.isin(selected)].drop(columns="_job_id")
+    return subset.reset_index(drop=True)
+
+
+def _limit_selected_indices(
+    selected_indices: np.ndarray,
+    frame_indices: np.ndarray,
+    activity: np.ndarray,
+    maximum: int,
+) -> np.ndarray:
+    selected_indices = np.asarray(selected_indices, dtype=int)
+    if maximum < 1:
+        raise ValueError("maximum static frames must be positive")
+    if len(selected_indices) <= maximum:
+        return selected_indices
+    lookup = {int(frame): float(value) for frame, value in zip(frame_indices, activity)}
+    chunks = np.array_split(np.sort(selected_indices), maximum)
+    return np.asarray(
+        [min(chunk, key=lambda frame: lookup.get(int(frame), np.inf)) for chunk in chunks if len(chunk)],
+        dtype=int,
+    )
+
+
+def _video_candidates(path: str, stride: int, maximum: int) -> list[tuple[int, np.ndarray, float]]:
     capture = cv2.VideoCapture(path)
     indices: list[int] = []
     gray: list[np.ndarray] = []
@@ -126,9 +200,12 @@ def _video_candidates(path: str, stride: int) -> list[tuple[int, np.ndarray, flo
         window=min(5, len(indices)),
         quantile=0.25,
     )
+    selected_indices = _limit_selected_indices(
+        selected.frame_indices, np.asarray(indices), selected.activity, maximum
+    )
     capture = cv2.VideoCapture(path)
     output: list[tuple[int, np.ndarray, float]] = []
-    for selected_index in selected.frame_indices:
+    for selected_index in selected_indices:
         capture.set(cv2.CAP_PROP_POS_FRAMES, int(selected_index))
         ok, frame = capture.read()
         if ok:
@@ -143,8 +220,9 @@ def run_static_frame_selection(
     local_image_dir: Path,
     checkpoint_dir: Path,
     stride: int = 10,
-    max_trials: int = 0,
-    checkpoint_every: int = 25,
+    max_jobs_per_dataset_split: int = 100,
+    max_frames_per_job: int = 3,
+    checkpoint_every: int = 10,
 ) -> pd.DataFrame:
     """Select real static frames, checkpointing batches and large files safely.
 
@@ -153,8 +231,11 @@ def run_static_frame_selection(
     of individual Drive writes. Completed work is restored and skipped on rerun.
     """
 
-    if stride < 1 or checkpoint_every < 1:
-        raise ValueError("stride and checkpoint_every must be positive")
+    if stride < 1 or checkpoint_every < 1 or max_frames_per_job < 1:
+        raise ValueError("stride, checkpoint_every and max_frames_per_job must be positive")
+    inventory = representative_inventory_subset(
+        inventory, max_jobs_per_dataset_split=max_jobs_per_dataset_split, seed=42
+    )
     local_image_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     restored = restore_frame_parts(checkpoint_dir, local_image_dir)
@@ -165,9 +246,16 @@ def run_static_frame_selection(
     state_path = checkpoint_dir / "state.json"
     rows = pd.read_csv(rows_path).to_dict("records") if rows_path.exists() else []
     state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
-    if state and state.get("stride") != stride:
+    checkpoint_config = {
+        "stride": stride,
+        "max_jobs_per_dataset_split": max_jobs_per_dataset_split,
+        "max_frames_per_job": max_frames_per_job,
+        "sampling_seed": 42,
+        "selection": "grayscale_frame_difference_q25_window5_bounded",
+    }
+    if state and any(state.get(key) != value for key, value in checkpoint_config.items()):
         raise ValueError(
-            "Mevcut statik seçim checkpoint'i farklı frame stride ile üretildi; "
+            "Mevcut statik seçim checkpoint'i farklı örnekleme ayarlarıyla üretildi; "
             "yeni işlenmiş veri sürümü kullanın."
         )
     completed = set(state.get("completed_jobs", []))
@@ -176,8 +264,6 @@ def run_static_frame_selection(
     started = time.monotonic()
 
     videos = inventory[inventory.source_kind == "video"]
-    if max_trials > 0:
-        videos = videos.head(max_trials)
     image_groups = list(
         inventory[inventory.source_kind == "image"].groupby(
             ["dataset", "subject_id", "trial_id", "camera_id"], dropna=False
@@ -197,8 +283,7 @@ def run_static_frame_selection(
             state_path,
             {
                 "completed_jobs": sorted(completed),
-                "stride": stride,
-                "selection": "grayscale_frame_difference_q25_window5",
+                **checkpoint_config,
             },
         )
         elapsed = max(time.monotonic() - started, 1e-6)
@@ -216,7 +301,9 @@ def run_static_frame_selection(
         job = f"video::{row.image_id}"
         if job in completed:
             continue
-        for frame_index, frame, threshold in _video_candidates(str(row.image_path), stride):
+        for frame_index, frame, threshold in _video_candidates(
+            str(row.image_path), stride, max_frames_per_job
+        ):
             name = hashlib.sha256(f"{row.image_id}:{frame_index}".encode()).hexdigest()[:20] + ".jpg"
             target = local_image_dir / name
             if not cv2.imwrite(str(target), frame):
@@ -261,10 +348,13 @@ def run_static_frame_selection(
                 window=min(5, len(valid_rows)),
                 quantile=0.25,
             )
+            limited_indices = _limit_selected_indices(
+                selection.frame_indices, frame_numbers, selection.activity, max_frames_per_job
+            )
             by_frame = {int(row.frame_index): row for row in valid_rows}
             chosen = [
                 (by_frame[int(index)], float(selection.threshold), "image_sequence_difference")
-                for index in selection.frame_indices
+                for index in limited_indices
             ]
         else:
             chosen = []
@@ -289,6 +379,9 @@ def run_static_frame_selection(
     result = result.drop_duplicates(
         subset=["image_id", "selected_frame_index", "selection_method"], keep="last"
     ).reset_index(drop=True)
+    result["selection_jobs_per_dataset_split"] = max_jobs_per_dataset_split
+    result["selection_max_frames_per_job"] = max_frames_per_job
+    result["selection_seed"] = 42
     video_mask = result.selection_method.eq("grayscale_frame_difference")
     result.loc[video_mask, "static_frame_path"] = result.loc[video_mask, "static_frame_path"].map(
         lambda value: str(local_image_dir / Path(str(value)).name)

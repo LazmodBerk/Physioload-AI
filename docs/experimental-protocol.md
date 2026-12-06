@@ -20,6 +20,13 @@ Tek RGB görüntüsünde landmark konum hatalarının farklı statik biyomekanik
 6. Fiziksel geçerlilik ön denetimini uygula.
 7. A0–A4 aşamalarını aynı veri ayrımlarında değerlendir.
 
+Statik görüntü hazırlamada çalışma süresini sınırlamak için her veri seti ve
+split içinde kişiler round-robin dolaşılarak sabit seed ile en fazla 100 medya
+işi seçilir. Her video veya görüntü dizisinden, alt hareket çeyreği içinde
+zamansal yayılımı koruyan en fazla üç kare alınır. Bu sınırlar test sonucuna
+bakarak değiştirilmez; kullanılan değerler nihai raporun köken bilgisine yazılır.
+Asgari 5 kişi, 30 görüntü ve 3 geometri grubu koşulu ayrıca doğrulanır.
+
 ## Birincil ölçütler
 
 - Landmark konumu: karşılaştırılabilir koordinatlarda konum hatası ve PCK

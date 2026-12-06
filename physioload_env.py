@@ -20,7 +20,7 @@ from typing import Any
 
 DEFAULT_DRIVE_PROJECT = "MyDrive/PhysioLoad_AI_Project"
 # The real-data preprocessing logic supersedes the earlier synthetic v1 flow.
-DEFAULT_VERSION = "v3"
+DEFAULT_VERSION = "v4"
 DRIVE_MOUNT_POINT = "/content/drive"
 MANIFEST_FILENAME = "manifest.json"
 KNOWN_USERS = {

@@ -330,14 +330,16 @@ inventory = pd.read_csv(env.metadata_dir / env.processed_version / "dataset_inve
 local_out_dir = cache_root / "work" / env.processed_version / "static_frames"
 checkpoint_dir = interim_version_dir / "static_selection_checkpoint"
 stride = int(os.environ.get("PHYSIOLOAD_FRAME_STRIDE", "10"))
-max_trials = int(os.environ.get("PHYSIOLOAD_MAX_TRIALS", "0"))
-checkpoint_every = int(os.environ.get("PHYSIOLOAD_CHECKPOINT_EVERY", "25"))
+jobs_per_dataset_split = int(os.environ.get("PHYSIOLOAD_JOBS_PER_DATASET_SPLIT", "100"))
+max_frames_per_job = int(os.environ.get("PHYSIOLOAD_MAX_STATIC_FRAMES_PER_JOB", "3"))
+checkpoint_every = int(os.environ.get("PHYSIOLOAD_CHECKPOINT_EVERY", "10"))
 static_frames = run_static_frame_selection(
     inventory,
     local_image_dir=local_out_dir,
     checkpoint_dir=checkpoint_dir,
     stride=stride,
-    max_trials=max_trials,
+    max_jobs_per_dataset_split=jobs_per_dataset_split,
+    max_frames_per_job=max_frames_per_job,
     checkpoint_every=checkpoint_every,
 )
 assert_sample_coverage(static_frames.to_dict("records"), minimum_subjects=5,
@@ -706,6 +708,7 @@ code(r'''import json, subprocess, numpy as np, pandas as pd
 from physioload.evaluation import selective_summary
 from physioload.reporting import write_html_report
 decisions=pd.read_csv(prediction_dir/"measurement_decisions_test.csv")
+static_frames=pd.read_csv(interim_version_dir/"static_frames.csv")
 summaries={}
 for (backend,stage),group in decisions.groupby(["backend","ablation"]):
     errors=(group.value_a1-group.reference_value).abs().to_numpy() if stage=="A1" else group.error_deg.to_numpy()
@@ -723,6 +726,9 @@ if not git_commit:
 provenance={"data_version":env.processed_version,"model_version":"mediapipe-heavy_rtmpose-lightweight_v1",
             "thresholds":threshold_payload,"seed":42,"git_commit":git_commit,
             "datasets":["Fit3D","MPI-INF-3DHP"],"synthetic_only":False,"selection_split":"validation","evaluation_split":"test",
+            "static_sampling":{"jobs_per_dataset_split":int(static_frames.selection_jobs_per_dataset_split.iloc[0]),
+                               "max_frames_per_job":int(static_frames.selection_max_frames_per_job.iloc[0]),
+                               "seed":int(static_frames.selection_seed.iloc[0])},
             "reason_distribution":{"|".join(map(str,key)):int(value) for key,value in decisions.groupby(["backend","ablation","reason"],dropna=False).size().items()}}
 report=write_html_report(report_dir/"physioload_a0_a4_report.html",title="PhysioLoad AI — A0–A4 Gerçek Veri Değerlendirmesi",
     summaries=summaries,provenance=provenance,limitations=[
@@ -742,7 +748,7 @@ def build_and_save() -> None:
     NB_DIR.mkdir(parents=True, exist_ok=True)
     for name, cells in notebooks.items():
         payload = {"cells": cells, "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
-            "language_info": {"name": "python", "version": "3"}, "physioload_pipeline": "real_data_v3"}, "nbformat": 4, "nbformat_minor": 5}
+            "language_info": {"name": "python", "version": "3"}, "physioload_pipeline": "real_data_v4"}, "nbformat": 4, "nbformat_minor": 5}
         (NB_DIR / name).write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
         print("Notebook hazırlandı:", name)
 
