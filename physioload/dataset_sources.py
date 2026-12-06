@@ -1,8 +1,4 @@
-"""Licensed dataset archive discovery, safe extraction and media inventory.
-
-The module never downloads or redistributes dataset bytes.  Archives must be
-available through the user's mounted Drive or an explicitly configured path.
-"""
+"""Licensed dataset archive metadata, verification and media inventory."""
 
 from __future__ import annotations
 

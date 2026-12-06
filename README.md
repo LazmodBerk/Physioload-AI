@@ -64,14 +64,16 @@ docs/                          mimari, veri erişimi ve kullanım kılavuzları
 9. `08_evaluation_reporting.ipynb` — yalnız test üzerinde A0–A4, risk-kapsama, durum/gerekçe doğruluğu ve köken bilgili HTML/JSON raporu
 
 Aktif veri sürümü Fit3D ve MPI-INF-3DHP kullanır. Human3.6M erişim izni
-alınmadığı için mevcut deney kapsamı dışındadır. Drive arşiv klasöründe
-`fit3d.tar.gz` ve `mpi_inf_3dhp.tar` beklenir. Paylaşılan klasörü My Drive'a
-kısayol olarak ekleyin veya `PHYSIOLOAD_DATASET_ARCHIVE_ROOT` ile arşiv
-dizinini belirtin. Yaklaşık 36 GB arşiv yanlışlıkla kopyalanıp açılmasın diye
-yerel hazırlama yalnız `PHYSIOLOAD_STAGE_AND_EXTRACT=1` ile başlar. Varsayılan
-yerel kök Colab'da `/content/physioload-data` dizinidir. Her TAR SHA-256 ile
-doğrulanmış yerel cache'e kopyalandıktan sonra güvenli biçimde yerelde çıkarılır;
-çıkarılmış veri ve yerel TAR cache'i runtime boyunca yeniden kullanılabilir.
+alınmadığı için mevcut deney kapsamı dışındadır. Colab'da `01` notebooku
+`PHYSIOLOAD_DRIVE_ARCHIVE_FOLDER_URL` ile belirtilen, varsayılan kimliği
+`1_Gps_is5N1IlNrHQI0mx3fGi0o5tKhTh` olan lisanslı Drive klasörüne kullanıcının
+oturum açmış hesabıyla erişir. `fit3d.tar.gz` ve `mpi_inf_3dhp.tar` dosyalarının
+adları ve tam boyutları indirmeden önce doğrulanır. Arşivler geçici olarak
+`/content/physioload-data/archives` altına indirilir, SHA-256 kaydıyla güvenli
+biçimde `/content/physioload-data/data/raw/v2` altında açılır ve sonraki
+notebooklar yalnız bu yerel açılmış veriyi kullanır. Colab'da başarılı çıkarma
+sonrasında geçici TAR'lar varsayılan olarak silinir; çıkarılmış veri runtime
+boyunca yeniden kullanılır.
 Gerçek lisans/erişim kaydı `PHYSIOLOAD_LICENSE_EVIDENCE` ile veya bu proje
 sürümündeki `configs/dataset_access.v2.json` kaydıyla verilmelidir.
 

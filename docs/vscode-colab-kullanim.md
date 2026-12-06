@@ -38,12 +38,14 @@ Notebook'ları numara sırasıyla çalıştırın. Veri ve ayrımlar ortak klas�
 checkpoint ve çıktılar `users/berk-can/` altında saklanır. Runtime kopsa bile
 Drive çıktıları kalır.
 
-İlk gerçek veri çalışmasından önce lisanslı dosyaları Drive'da
-`data/archives/fit3d.tar.gz` ve `data/archives/mpi_inf_3dhp.tar` olarak görünür
-hale getirin veya `PHYSIOLOAD_DATASET_ARCHIVE_ROOT` ayarlayın. `01` Drive
-kaynağını doğrular; `PHYSIOLOAD_STAGE_AND_EXTRACT=1` verildiğinde TAR'ı önce
-yerel runtime diskine kopyalar, yeniden doğrular ve yerel diskte güvenli biçimde
-çıkararak gerçek medya envanterini oluşturur.
+`01` notebooku varsayılan olarak paylaşılan Drive klasörü
+`1_Gps_is5N1IlNrHQI0mx3fGi0o5tKhTh` içindeki lisanslı arşivlere Colab hesabıyla
+erişir. Dosya adı ve boyutu doğrulandıktan sonra TAR'lar yerel runtime'a
+indirilir ve güvenli biçimde `/content/physioload-data/data/raw/v2` altında
+açılır. Sonraki notebooklar Drive mount üzerinden değil, bu yerel açılmış
+veriden çalışır. Farklı bir klasör için `PHYSIOLOAD_DRIVE_ARCHIVE_FOLDER_URL`,
+önceden bağlı yerel bir arşiv dizini için `PHYSIOLOAD_DATASET_ARCHIVE_ROOT`
+kullanılabilir.
 
 Eğitimden önce şunları doğrulayın:
 

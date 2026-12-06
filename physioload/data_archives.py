@@ -98,6 +98,7 @@ def stage_dataset_archive(
     dataset: str,
     raw_root: Path,
     cache_root: Path,
+    delete_local_archive_after_extract: bool = False,
 ) -> StagedDataset:
     """Copy an archive locally, verify it, and safely extract it once."""
 
@@ -127,7 +128,10 @@ def stage_dataset_archive(
     local_archives = cache_root.expanduser().resolve() / "archives"
     local_archives.mkdir(parents=True, exist_ok=True)
     local_archive = local_archives / archive.name
-    if not local_archive.exists() or sha256_file(local_archive) != digest:
+    same_local_archive = local_archive == archive
+    if not local_archive.exists() or (
+        not same_local_archive and sha256_file(local_archive) != digest
+    ):
         temporary_copy = local_archive.with_suffix(local_archive.suffix + ".partial")
         shutil.copy2(archive, temporary_copy)
         if sha256_file(temporary_copy) != digest:
@@ -160,6 +164,9 @@ def stage_dataset_archive(
             destination.rmdir()
         os.replace(temporary_directory, destination)
 
+    if delete_local_archive_after_extract:
+        local_archive.unlink(missing_ok=True)
+
     return StagedDataset(dataset, archive, destination, digest, False)
 
 
@@ -168,6 +175,7 @@ def stage_available_dataset_archives(
     *,
     raw_root: Path,
     cache_root: Path,
+    delete_local_archives_after_extract: bool = False,
 ) -> list[StagedDataset]:
     """Stage every supported archive found in ``archive_root``."""
 
@@ -177,6 +185,7 @@ def stage_available_dataset_archives(
             dataset=dataset,
             raw_root=raw_root,
             cache_root=cache_root,
+            delete_local_archive_after_extract=delete_local_archives_after_extract,
         )
         for dataset, archive in discover_dataset_archives(archive_root).items()
     ]

@@ -30,12 +30,12 @@ image_id,dataset,subject_id,trial_id,camera_id,image_path,pose_label,reference_p
 ```
 
 Arşivler Drive klasörü `1_Gps_is5N1IlNrHQI0mx3fGi0o5tKhTh` içinde tutulur.
-Colab çalışma alanında bu klasöre My Drive kısayolu eklenmeli veya
-`PHYSIOLOAD_DATASET_ARCHIVE_ROOT` doğrudan arşiv dizinine ayarlanmalıdır.
-Notebooklar arşiv boyutunu ve TAR bütünlüğünü Drive kaynağında doğrular, TAR'ı
-önce `/content/physioload-data/archives` altındaki yerel runtime diskine
-kopyalar, tekrar doğrular ve ham veriyi yerel runtime diskinde çıkarır. İşleme
-Drive mount üzerinden yapılmaz. Yerel çalışma kopyaları Git'e veya herkese açık
+`01` notebooku Colab'ın oturum açmış Google hesabıyla bu klasörü listeler;
+beklenen iki dosyanın adı ve tam boyutu uyuşmadan indirme veya çıkarma başlamaz.
+TAR'lar `/content/physioload-data/archives` altındaki geçici runtime diskine
+indirilir, SHA-256 ile kaydedilir ve ham veri yerel runtime diskinde çıkarılır.
+İşleme Drive mount üzerinden yapılmaz. Başarılı çıkarma sonrasında geçici TAR'lar
+varsayılan olarak silinir. Yerel çalışma kopyaları Git'e veya herkese açık
 çıktılara eklenmez; runtime sıfırlanınca yeniden hazırlanır.
 
 İşlenmiş veriler yeni ön işleme mantığında yeni bir sürüme yazılmalıdır.

@@ -5,10 +5,12 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 ACTIVE_ARCHIVES = ("fit3d.tar.gz", "mpi_inf_3dhp.tar")
 
 
@@ -53,10 +55,27 @@ def _validate_git_commit() -> str:
 
 
 def main() -> None:
-    archive_root = Path(_required_text("PHYSIOLOAD_DATASET_ARCHIVE_ROOT")).expanduser()
+    archive_root = Path(
+        os.environ.get(
+            "PHYSIOLOAD_DATASET_ARCHIVE_ROOT",
+            "/content/physioload-data/archives",
+        )
+    ).expanduser()
     missing = [name for name in ACTIVE_ARCHIVES if not (archive_root / name).is_file()]
     if missing:
-        raise FileNotFoundError(f"Aktif veri arşivleri eksik: {missing}")
+        folder_url = os.environ.get(
+            "PHYSIOLOAD_DRIVE_ARCHIVE_FOLDER_URL",
+            "https://drive.google.com/drive/u/0/folders/1_Gps_is5N1IlNrHQI0mx3fGi0o5tKhTh",
+        ).strip()
+        if not folder_url:
+            raise FileNotFoundError(f"Aktif veri arşivleri eksik: {missing}")
+        from physioload.drive_archives import drive_folder_id
+
+        folder_id = drive_folder_id(folder_url)
+        print(
+            "Yerel/bağlı arşivler henüz yok; 01 notebooku Drive klasöründen indirecek:",
+            folder_id,
+        )
 
     license_evidence = os.environ.get("PHYSIOLOAD_LICENSE_EVIDENCE", "").strip()
     if not license_evidence:

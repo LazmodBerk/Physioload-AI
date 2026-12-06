@@ -74,3 +74,20 @@ def test_rejects_changed_archive_over_existing_cache(tmp_path: Path):
     _write_tar(archive, content=b"two")
     with pytest.raises(ValueError, match="different archive"):
         stage_dataset_archive(archive, **arguments)
+
+
+def test_can_delete_local_archive_after_successful_extract(tmp_path: Path):
+    archive = tmp_path / "cache" / "archives" / "mpi_inf_3dhp.tar"
+    archive.parent.mkdir(parents=True)
+    _write_tar(archive)
+
+    staged = stage_dataset_archive(
+        archive,
+        dataset="mpi_inf_3dhp",
+        raw_root=tmp_path / "raw",
+        cache_root=tmp_path / "cache",
+        delete_local_archive_after_extract=True,
+    )
+
+    assert (staged.directory / "subject" / "frame.txt").is_file()
+    assert not archive.exists()

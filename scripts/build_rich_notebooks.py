@@ -37,6 +37,10 @@ repo_url = os.environ.get(
 ).strip()
 repo_branch = os.environ.get("PHYSIOLOAD_REPO_BRANCH", "develop").strip()
 colab_checkout = Path("/content/physioload-ai")
+drive_archive_folder_url = os.environ.get(
+    "PHYSIOLOAD_DRIVE_ARCHIVE_FOLDER_URL",
+    "https://drive.google.com/drive/u/0/folders/1_Gps_is5N1IlNrHQI0mx3fGi0o5tKhTh",
+).strip()
 
 if "google.colab" in sys.modules:
     if not repo_url:
@@ -85,13 +89,18 @@ if str(code_root) not in sys.path:
 
 from physioload.data_archives import discover_dataset_archives
 from physioload_env import setup_environment
-archive_root = Path(os.environ.get(
-    "PHYSIOLOAD_DATASET_ARCHIVE_ROOT",
-    str((drive_project / "data" / "archives") if drive_project else (code_root / "data" / "archives")),
-)).expanduser().resolve()
 cache_root = Path(os.environ.get(
     "PHYSIOLOAD_DATA_CACHE",
     "/content/physioload-data" if "google.colab" in sys.modules else str(Path.home() / ".cache" / "physioload"),
+)).expanduser().resolve()
+default_archive_root = (
+    cache_root / "archives"
+    if "google.colab" in sys.modules
+    else code_root / "data" / "archives"
+)
+archive_root = Path(os.environ.get(
+    "PHYSIOLOAD_DATASET_ARCHIVE_ROOT",
+    str(default_archive_root),
 )).expanduser().resolve()
 env = setup_environment(root=code_root, raw_data_root=cache_root)
 prediction_dir = env.predictions_dir / env.processed_version
@@ -135,7 +144,10 @@ if missing:
 archives = discover_dataset_archives(archive_root)
 for spec in ARCHIVE_SPECS:
     key = "fit3d" if spec.dataset == "Fit3D" else "mpi_inf_3dhp"
-    print(spec.dataset, archives.get(key, "Drive kısayolu/PHYSIOLOAD_DATASET_ARCHIVE_ROOT gerekli"))
+    print(
+        spec.dataset,
+        archives.get(key, f"01 notebooku Drive klasöründen yerel cache'e indirecek: {drive_archive_folder_url}"),
+    )
 '''),
 code(r'''from physioload.physical_validity import PhysicalValidityContext
 from physioload.quality import QualityFeatures, QualityGate, MeasurementStatus
@@ -151,29 +163,51 @@ md("# 01 — Lisanslı arşiv doğrulama, çıkarma ve sızıntısız envanter\n
 code(r'''import pandas as pd
 from physioload.dataset_sources import ARCHIVE_SPECS, verify_archive, build_media_inventory
 from physioload.data_archives import discover_dataset_archives, stage_available_dataset_archives
+from physioload.drive_archives import download_drive_folder_archives
 
-archives = discover_dataset_archives(archive_root)
 dataset_keys = {"Fit3D": "fit3d", "MPI-INF-3DHP": "mpi_inf_3dhp"}
-missing = [dataset for dataset, key in dataset_keys.items() if key not in archives]
-if missing:
-    raise FileNotFoundError(
-        f"Drive arşivleri görünmüyor: {missing}. Paylaşılan klasörü My Drive'a kısayol ekleyin "
-        "veya PHYSIOLOAD_DATASET_ARCHIVE_ROOT ayarlayın."
-    )
-verified = {spec.dataset: verify_archive(archives[dataset_keys[spec.dataset]], spec) for spec in ARCHIVE_SPECS}
-print(pd.DataFrame(verified.values())[["dataset", "filename", "verified_size", "path"]])
-
-# Develop dalındaki mevcut güvenli akış korunur: Drive TAR -> SHA-256 doğrulamalı
-# yerel cache -> güvenli yerel çıkarma. Ham görüntüler Drive mount'tan işlenmez.
 versioned_raw_root = env.raw_dir / env.processed_version
 raw_roots = {"Fit3D": versioned_raw_root / "fit3d", "MPI-INF-3DHP": versioned_raw_root / "mpi_inf_3dhp"}
-stage_requested = os.environ.get("PHYSIOLOAD_STAGE_AND_EXTRACT", "0") == "1"
-if stage_requested:
-    staged = stage_available_dataset_archives(archive_root, raw_root=versioned_raw_root, cache_root=cache_root)
+raw_ready = all(root.exists() and any(root.rglob("*")) for root in raw_roots.values())
+stage_default = "1" if "google.colab" in sys.modules else "0"
+stage_requested = os.environ.get("PHYSIOLOAD_STAGE_AND_EXTRACT", stage_default) == "1"
+
+if raw_ready:
+    print("Yerel çıkarılmış veri yeniden kullanılıyor:", versioned_raw_root)
+else:
+    archives = discover_dataset_archives(archive_root)
+    missing = [dataset for dataset, key in dataset_keys.items() if key not in archives]
+    if missing and "google.colab" in sys.modules:
+        local_archive_root = cache_root / "archives"
+        print("Drive klasöründeki lisanslı arşivler yerel runtime'a indiriliyor:", drive_archive_folder_url)
+        download_drive_folder_archives(drive_archive_folder_url, local_archive_root)
+        archive_root = local_archive_root
+        archives = discover_dataset_archives(archive_root)
+        missing = [dataset for dataset, key in dataset_keys.items() if key not in archives]
+    if missing:
+        raise FileNotFoundError(
+            f"Arşivler bulunamadı: {missing}. Drive klasör erişimini veya "
+            "PHYSIOLOAD_DATASET_ARCHIVE_ROOT ayarını doğrulayın."
+        )
+    verified = {
+        spec.dataset: verify_archive(archives[dataset_keys[spec.dataset]], spec)
+        for spec in ARCHIVE_SPECS
+    }
+    print(pd.DataFrame(verified.values())[["dataset", "filename", "verified_size", "path"]])
+    if not stage_requested:
+        raise RuntimeError("Yerel kopya+çıkarma için PHYSIOLOAD_STAGE_AND_EXTRACT=1 ayarlayın.")
+    delete_local_archives = os.environ.get(
+        "PHYSIOLOAD_DELETE_LOCAL_ARCHIVES_AFTER_EXTRACT",
+        "1" if "google.colab" in sys.modules else "0",
+    ) == "1"
+    staged = stage_available_dataset_archives(
+        archive_root,
+        raw_root=versioned_raw_root,
+        cache_root=cache_root,
+        delete_local_archives_after_extract=delete_local_archives,
+    )
     for item in staged:
         print(item.dataset, "yerel cache hazır", item.directory, item.sha256[:12], "reused=", item.reused)
-elif not all(root.exists() and any(root.rglob("*")) for root in raw_roots.values()):
-    raise RuntimeError("Drive arşivleri doğrulandı. Yerel kopya+çıkarma için PHYSIOLOAD_STAGE_AND_EXTRACT=1 ayarlayın.")
 print("Yerel veri kökü:",versioned_raw_root)
 '''),
 code(r'''import json, numpy as np

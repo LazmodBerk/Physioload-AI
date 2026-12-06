@@ -24,9 +24,10 @@ PhysioLoad_AI_Project/
 URL'sini tercih eder; veri ve deney çıktıları Drive'da kalmaya devam eder.
 
 Human3.6M erişim izni alınana kadar aktif veri ağacında bulunmaz. Paylaşılan
-arşiv klasörü My Drive'a kısayol olarak eklenebilir; alternatif olarak
-`PHYSIOLOAD_DATASET_ARCHIVE_ROOT` arşivlerin bulunduğu dizini gösterir.
-Arşivler çalışma öncesinde yerel runtime diskine kopyalanır ve
+arşiv klasörü Colab'ın oturum açmış hesabıyla klasör kimliği üzerinden okunur;
+alternatif olarak `PHYSIOLOAD_DATASET_ARCHIVE_ROOT` arşivlerin bulunduğu bağlı
+bir dizini gösterebilir. Arşivler çalışma öncesinde yerel runtime diskine
+indirilir ve
 `/content/physioload-data/data/raw/<version>/<dataset>` altında çıkarılır. Drive'da
 ham çıkarılmış kopya oluşturulmaz; yalnız arşiv ve türetilmiş deney çıktıları
 kalıcıdır.
