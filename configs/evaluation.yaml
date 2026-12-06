@@ -1,95 +1,35 @@
-# PhysioLoad AI — A0-A4 Değerlendirme ve Deney Protokolü Yapılandırması
-# Sayısal eşikler başlangıç mühendislik değerleridir; validasyon verisiyle kalibre edilmelidir.
-
+# v5_static_research: notebook 06/07/08 protocol reference; not a runtime override.
 experiment:
   seed: 42
   severe_error_threshold_deg: 10.0
-  # Ağır hata tanımı: |referans - tahmin| > severe_error_threshold_deg
-  # Bu eşik literatür ve validasyon dağılımıyla gerekçelendirilmelidir.
-  note: >
-    Ağır hata eşiği çalışma başlamadan protokolde belirtilir; test verisi
-    görüldükten sonra değiştirilemez.
-
+  confirmed_on_development: false
 ablations:
-  A0:
-    name: "Doğrudan poz ve ölçüm"
-    description: >
-      Temel hat: poz modelinden gelen landmark koordinatları doğrudan biyomekanik
-      hesaba aktarılır. Güven filtresi veya geçerlilik denetimi uygulanmaz.
-    filters: []
-
-  A1:
-    name: "Zamansal süzme (koşullu)"
-    description: >
-      Ardışık kayıt mevcutsa landmark koordinatlarına zaman alanında medyan veya
-      Savitzky-Golay filtresi uygulanır. Tek kare veri grubunda atlanır.
-    filters: ["temporal_smoothing"]
-    window_size: 5
-    method: "median"               # median | savitzky_golay
-
-  A2:
-    name: "Geometrik tutarlılık"
-    description: >
-      Anatomik uzunluk oranı ve simetri tutarsızlıkları tespit edildiğinde
-      ilgili ölçümler reddedilir. Geçerlilik kararı kural tabanlıdır.
-    filters: ["geometric_consistency"]
-    # Nihai değer validation bölümünde seçilir ve thresholds.json içinde dondurulur.
-    length_ratio_tolerance: null
-
-  A3:
-    name: "Birleşik güvenilirlik puanı"
-    description: >
-      Görünürlük, model güveni, bakış açısı ve geometri özelliklerini birleştiren
-      ağırlıklı puan. Duyarlılık penaltısı dahil edilmez.
-    filters: ["reliability_score"]
-    use_sensitivity_penalty: false
-
-  A4:
-    name: "Ölçüm Bazlı Kalite Kapısı (tam)"
-    description: >
-      Fiziksel geçerlilik ön denetimi + ölçüm bazlı hata duyarlılığı + birleşik
-      güvenilirlik puanı. Mimarinin özgün çekirdeği.
-    filters: ["physical_validity", "sensitivity_penalty", "reliability_score"]
-    use_sensitivity_penalty: true
-
+  A0: {features: [C], description: "Kritik noktalarda en düşük güvenin riski"}
+  A1: {features: [C, V], description: "Bağımsız görünürlük mevcutsa eklenir"}
+  A2: {features: [C, V, B, G], description: "Kamera/düzlem ve geometri"}
+  A3: {features: [C, V, B, G, U], description: "Tahmin duyarlılığı dahil"}
+  A4: {features: [C, V, B, G, U], physical_validity: true, description: "Ölçüm bazlı fiziksel karar ve kilitli eşik"}
+feature_aggregation: available_feature_mean
+mandatory_feature: C
+leave_one_out: [V, B, G, U]
+equal_coverage_fractions: [0.25, 0.50, 0.75, 1.0]
+temporal_auxiliary:
+  enabled_by: PHYSIOLOAD_RUN_TEMPORAL_AUX
+  method: median
+  window_size: 5
+  main_ablation: false
 metrics:
-  landmark_position:
-    - mae_px           # Ortalama mutlak piksel hatası
-    - rmse_px          # Kareköklü ortalama kare hatası
-    - pck_threshold_px: 10  # PCK eşiği (piksel)
-
-  joint_angle:
-    - mae_deg          # Derece cinsinden MAE
-    - rmse_deg         # Derece cinsinden RMSE
-
-  severe_error_detection:
-    - auroc            # Ağır hata ayrımı için AUROC
-    - auprc            # Ağır hata ayrımı için AUPRC
-
-  selective_prediction:
-    - accepted_fraction      # Kabul edilen ölçüm oranı
-    - accepted_mae_deg       # Kabul edilenlerin açı hatası
-    - aurc                   # Alan altında risk-kapsama eğrisi
-
-  explainability:
-    - correct_status_rate    # Doğru ACCEPTED/REJECTED/NOT_COMPUTABLE oranı
-    - correct_reason_rate    # Doğru gerekçe kodu oranı
-
+  joint_angle: [mae_deg, rmse_deg]
+  severe_error_detection: [auroc, auprc]
+  selective_prediction: [accepted_fraction, accepted_mae_deg, risk_coverage]
+  explainability: [status, reason]
 splits:
-  unit: "subject"           # Aynı kişi farklı bölümlere geçemez
+  unit: dataset_qualified_subject
   train_fraction: 0.70
   validation_fraction: 0.15
   test_fraction: 0.15
-  note: >
-    Aynı kişinin farklı kamera veya denemeleri aynı bölümde kalır.
-    Kalite Kapısı eşikleri yalnızca validation bölümünde seçilir.
-    Test bölümü nihai değerlendirmeye ayrılır; eşik seçimi için kullanılmaz.
-
+  threshold_selection: validation
+  final_evaluation: test
 reference_data:
-  role: "evaluation_only"
-  note: >
-    Referans 3B eklem verileri poz modelinin tahmin girdisi değildir.
-    Yalnızca hata hesabı ve A0-A4 karşılaştırmasında kullanılır.
-    3B referans açıları ilgili kamera düzlemine izdüşürülerek 2B referans
-    oluşturulur; 3B ve 2B açılar doğrudan karşılaştırılmaz.
-
+  role: evaluation_only
+  note: "Referans ayrıca statik örnek uygunluğu için kullanılır; RGB poz modeline verilmez."

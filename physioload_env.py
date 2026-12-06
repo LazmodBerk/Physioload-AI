@@ -19,8 +19,8 @@ from typing import Any
 
 
 DEFAULT_DRIVE_PROJECT = "MyDrive/PhysioLoad_AI_Project"
-# The real-data preprocessing logic supersedes the earlier synthetic v1 flow.
-DEFAULT_VERSION = "v4"
+# Match the research notebook protocol; raw archives remain v2.
+DEFAULT_VERSION = "v5_static_research"
 DRIVE_MOUNT_POINT = "/content/drive"
 MANIFEST_FILENAME = "manifest.json"
 KNOWN_USERS = {
@@ -370,7 +370,7 @@ def setup_environment(
     configured_raw = raw_data_root or os.environ.get("PHYSIOLOAD_RAW_DATA_ROOT")
     raw_path = Path(configured_raw).expanduser().resolve() if configured_raw else None
     version = processed_version or os.environ.get("PHYSIOLOAD_PROCESSED_VERSION", DEFAULT_VERSION)
-    if not version or any(character in version for character in "/\\"):
+    if not version or version in {".", ".."} or any(character in version for character in "/\\"):
         raise ValueError("processed version must be a simple directory name")
     if per_user_dirs is None:
         per_user_dirs = artifact_path != project_root

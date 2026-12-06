@@ -33,7 +33,8 @@ TIMEOUTS = {
 success_count = 0
 failed_count = 0
 
-for nb_path in sorted(NB_DIR.glob("*.ipynb")):
+for name in TIMEOUTS:
+    nb_path = NB_DIR / name
     print(f"Calistiriliyor: {nb_path.name} ...")
     try:
         nb = nbformat.read(nb_path, as_version=4)
@@ -46,6 +47,8 @@ for nb_path in sorted(NB_DIR.glob("*.ipynb")):
     except Exception as e:
         print(f"  -> HATA ({nb_path.name}): {e}")
         failed_count += 1
+        # Downstream notebooks must not read stale outputs after an upstream failure.
+        break
 
 print(f"\nSonuc: {success_count} notebook basariyla calistirildi, {failed_count} hata.")
 

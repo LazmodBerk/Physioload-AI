@@ -1,47 +1,63 @@
+# Reference settings for the v5 notebooks. JSON overrides are read by 02 and 06.
 project:
   name: PhysioLoad AI
   seed: 42
-  processed_version: v4
-
+  processed_version: v5_static_research
 data:
-  # Human3.6M erişimi henüz onaylanmadığı için aktif deney kapsamına alınmaz.
   datasets: [fit3d, mpi_inf_3dhp]
   unavailable_datasets: [human36m]
+  raw_version: v2
   archive_folder_id: "1_Gps_is5N1IlNrHQI0mx3fGi0o5tKhTh"
   archive_names: [fit3d.tar.gz, mpi_inf_3dhp.tar]
   static_pose_min_count: 3
-  static_jobs_per_dataset_split: 100
-  static_frames_per_job: 3
-  split_unit: subject
+  static_jobs_per_dataset_split: 150
+  static_frames_per_job: 16
+  split_unit: dataset_qualified_subject
   train_fraction: 0.70
   validation_fraction: 0.15
   test_fraction: 0.15
-
+static_protocol:
+  stride: 5
+  minimum_duration_s: 0.20
+  max_landmark_diagonals_per_s: 0.08
+  max_angle_deg_per_s: 20.0
+  max_projection_error_px: 10.0
+  max_jobs_per_dataset_split: 150
+  max_frames_per_job: 16
+  mpi_image_index_base: 1
+  confirmed_on_development: false
+  justification: "Geçici pilot değerleri; geliştirme verisiyle gerekçelendirilecek."
 pose:
   backends: [mediapipe, rtmpose]
   common_schema: physioload_17
   image_color_space: RGB
-
 biomechanics:
   gravity_m_s2: 9.80665
   allow_metric_outputs_without_scale: false
   allow_external_moment_without_load_definition: false
-
-quality_gate:
-  # Bunlar yalnız başlangıç yapılandırmasıdır; validasyonla kalibre edilmelidir.
-  minimum_visibility: 0.70
-  minimum_pose_confidence: 0.70
-  maximum_view_deviation_deg: 20.0
-  maximum_geometry_penalty: 0.35
-  maximum_sensitivity_penalty: 0.50
-  acceptance_threshold: 0.65
-
+quality_protocol:
+  severe_degree: 10.0
+  sensitivity_degree_full_risk: 30.0
+  sensitivity_normalized_full_risk: 0.04
+  view_full_risk_deg: 90.0
+  fixed_pilot_acceptance_risk: 0.50
+  minimum_validation_subjects: 3
+  minimum_classification_subjects: 5
+  minimum_coverage: 0.50
+  coverage_fractions: [0.25, 0.50, 0.75, 1.0]
+  confirmed_on_development: false
+  justification: "Geçici mühendislik ön deneme ölçekleri; klinik eşik değildir."
 sensitivity:
-  # Deneysel başlangıç değerleri; veri çözünürlüğü ve validasyonla gerekçelendirilir.
-  perturbation_samples: 1000
-  impact_quantile: 0.95
-
+  sampling: deterministic_signed_axis
+  normalized_input_levels: [0.001, 0.002, 0.004]
+  axes: [x, y]
+  signs: [-1, 1]
+  feature_level: 0.002
+  repetitions_per_landmark_level: 4
 physical_validity:
   metric_outputs_require_scale: true
   external_moment_requires_complete_load: true
-
+study_targets:
+  design: {images: 30, subjects: 5, poses: 3}
+  preliminary: {images: 150, subjects: 5}
+  main: {images: 1000, subjects: 10, poses: 3, joint_indicators: 3, views: 2}

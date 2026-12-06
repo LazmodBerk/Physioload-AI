@@ -1,111 +1,131 @@
-"""Validate required external inputs before the real-data notebook run."""
-
+"""Validate the external inputs for the v5 static research notebooks."""
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-ACTIVE_ARCHIVES = ("fit3d.tar.gz", "mpi_inf_3dhp.tar")
+from physioload_env import DEFAULT_VERSION
+from physioload.dataset_sources import ARCHIVE_SPECS
 
 
-def _required_text(name: str) -> str:
+def load_optional_mapping(name: str) -> dict:
     value = os.environ.get(name, "").strip()
     if not value:
-        raise RuntimeError(f"{name} tanımlanmalıdır")
-    return value
-
-
-def _load_mapping(name: str) -> dict[str, object]:
-    path = Path(_required_text(name)).expanduser().resolve()
-    if not path.is_file():
-        raise FileNotFoundError(f"{name} dosyası bulunamadı: {path}")
+        return {}
+    path = Path(value).expanduser()
     payload = json.loads(path.read_text(encoding="utf-8"))
-    values = {
-        str(key): value
-        for key, value in payload.items()
-        if not str(key).startswith("_")
-    }
-    if not values:
-        raise RuntimeError(f"{name} gerçek, doğrulanmış kayıt içermelidir")
-    if any(value is None or str(value).strip() == "" for value in values.values()):
-        raise RuntimeError(f"{name} boş/null değer içeremez")
-    return values
+    if not isinstance(payload, dict):
+        raise ValueError(f"{name}: JSON nesnesi gerekli")
+    mapping = {key: item for key, item in payload.items() if not key.startswith("_")}
+    if not mapping:
+        raise ValueError(f"{name}: gerçek kayıt içermeli; örnek dosya tek başına yeterli değil")
+    return mapping
 
 
-def _validate_git_commit() -> str:
-    configured = os.environ.get("PHYSIOLOAD_GIT_COMMIT", "").strip()
-    try:
-        actual = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        actual = ""
-    commit = configured or actual
-    if not commit or commit == "(unknown)":
-        raise RuntimeError("Gerçek Git commit kaydı gerekli")
-    if actual and configured and configured != actual:
-        raise RuntimeError("PHYSIOLOAD_GIT_COMMIT mevcut checkout ile eşleşmiyor")
-    return commit
+def validate_views(views: dict) -> None:
+    for key, item in views.items():
+        if isinstance(item, (int, float)) and not isinstance(item, bool):
+            item = {"deviation_deg": item}
+        if not isinstance(item, dict) or not item:
+            raise ValueError(f"Kamera kaydı nesne veya sayısal derece olmalı: {key}")
+        for field in ("plane_valid", "bilateral_comparable", "fit3d_overlay_verified"):
+            if field in item and item[field] is not None and not isinstance(item[field], bool):
+                raise ValueError(f"{key}: {field} boolean veya null olmalı")
+        for field, lower, upper in (("deviation_deg", 0, 180), ("fps", 0, math.inf)):
+            value = item.get(field)
+            if value is None:
+                continue
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not math.isfinite(value) or not lower <= value <= upper
+                    or (field == "fps" and value == 0)):
+                raise ValueError(f"{key}: geçersiz {field}")
+        label = item.get("label")
+        if label is not None and (not isinstance(label, str) or not label.strip()):
+            raise ValueError(f"{key}: geçersiz kamera etiketi")
+
+
+def validate_protocol(name: str, defaults: dict) -> dict:
+    override = load_optional_mapping(name)
+    unknown = set(override) - set(defaults)
+    if unknown:
+        raise ValueError(f"{name}: bilinmeyen alanlar: {sorted(unknown)}")
+    merged = {**defaults, **override}
+    if not isinstance(merged["confirmed_on_development"], bool):
+        raise ValueError(f"{name}: confirmed_on_development boolean olmalı")
+    if merged["confirmed_on_development"] and not str(override.get("justification", "")).strip():
+        raise ValueError(f"{name}: geliştirmede onaylanan protokol için gerekçe gerekli")
+    for field, default in defaults.items():
+        value = merged[field]
+        if isinstance(default, bool) or not isinstance(default, (int, float)):
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"{name}: {field} sonlu sayı olmalı")
+        if isinstance(default, int) and not isinstance(value, int):
+            raise ValueError(f"{name}: {field} tam sayı olmalı")
+        if field == "mpi_image_index_base":
+            if value not in (0, 1):
+                raise ValueError(f"{name}: {field} 0 veya 1 olmalı")
+        elif value <= 0:
+            raise ValueError(f"{name}: {field} pozitif olmalı")
+    return merged
 
 
 def main() -> None:
-    archive_root = Path(
-        os.environ.get(
-            "PHYSIOLOAD_DATASET_ARCHIVE_ROOT",
-            "/content/physioload-data/archives",
-        )
-    ).expanduser()
-    missing = [name for name in ACTIVE_ARCHIVES if not (archive_root / name).is_file()]
-    if missing:
-        folder_url = os.environ.get(
-            "PHYSIOLOAD_DRIVE_ARCHIVE_FOLDER_URL",
-            "https://drive.google.com/drive/u/0/folders/1_Gps_is5N1IlNrHQI0mx3fGi0o5tKhTh",
-        ).strip()
-        if not folder_url:
-            raise FileNotFoundError(f"Aktif veri arşivleri eksik: {missing}")
-        from physioload.drive_archives import drive_folder_id
-
-        folder_id = drive_folder_id(folder_url)
-        print(
-            "Yerel/bağlı arşivler henüz yok; 01 notebooku Drive klasöründen indirecek:",
-            folder_id,
-        )
-
-    license_evidence = os.environ.get("PHYSIOLOAD_LICENSE_EVIDENCE", "").strip()
-    if not license_evidence:
-        access_record = ROOT / "configs" / "dataset_access.v2.json"
-        if not access_record.is_file():
-            raise RuntimeError("PHYSIOLOAD_LICENSE_EVIDENCE veya sürümlü erişim kaydı gerekli")
-        license_evidence = str(access_record)
-    pose_map_path = os.environ.get("PHYSIOLOAD_POSE_LABEL_MAP", "").strip()
-    pose_labels = _load_mapping("PHYSIOLOAD_POSE_LABEL_MAP") if pose_map_path else {}
-    camera_views = _load_mapping("PHYSIOLOAD_CAMERA_VIEW_MAP")
-    if pose_labels and len({str(value) for value in pose_labels.values()}) < 3:
-        raise RuntimeError("En az üç doğrulanmış statik duruş etiketi gerekli")
-    for key, value in camera_views.items():
-        if not isinstance(value, (int, float)) or isinstance(value, bool):
-            raise RuntimeError(f"Kamera sapması sayısal olmalıdır: {key}")
-        if not 0.0 <= float(value) <= 180.0:
-            raise RuntimeError(f"Kamera sapması [0, 180] derece aralığında olmalıdır: {key}")
-
-    commit = _validate_git_commit()
-    print("Notebook öncesi kontroller başarılı.")
-    print("Aktif arşivler:", ", ".join(ACTIVE_ARCHIVES))
-    print("Erişim kaydı:", license_evidence)
-    print(
-        "Duruş kaynağı:",
-        f"{len(pose_labels)} doğrulanmış manuel etiket"
-        if pose_labels
-        else "03 notebookunda otomatik landmark-geometri gruplaması",
-    )
-    print("Kamera kayıtları:", len(camera_views))
-    print("Git commit:", commit)
+    import yaml
+    config = yaml.safe_load((ROOT / "configs/default.yaml").read_text(encoding="utf-8"))
+    version = os.environ.get("PHYSIOLOAD_PROCESSED_VERSION", DEFAULT_VERSION)
+    if not version or version in {".", ".."} or "/" in version or "\\" in version:
+        raise ValueError("İşlenmiş veri sürümü basit dizin adı olmalı")
+    access = json.loads((ROOT / "configs/dataset_access.v2.json").read_text(encoding="utf-8"))
+    for spec in ARCHIVE_SPECS:
+        if not access["datasets"][spec.dataset]["access_confirmed"]:
+            raise RuntimeError(f"Erişim onayı eksik: {spec.dataset}")
+    cache = Path(os.environ.get("PHYSIOLOAD_DATA_CACHE", "/content/physioload-data" if Path("/content").exists() else str(Path.home() / ".cache/physioload"))).expanduser()
+    archive_root = Path(os.environ.get("PHYSIOLOAD_DATASET_ARCHIVE_ROOT", str(cache / "archives" if Path("/content").exists() else ROOT / "data/archives"))).expanduser()
+    raw_version = os.environ.get("PHYSIOLOAD_RAW_VERSION", "v2")
+    if not raw_version or raw_version in {".", ".."} or "/" in raw_version or "\\" in raw_version:
+        raise ValueError("Ham veri sürümü basit dizin adı olmalı")
+    raw_root = cache / "data/raw" / raw_version
+    for spec in ARCHIVE_SPECS:
+        path = archive_root / spec.filename
+        if path.is_file():
+            if path.stat().st_size != spec.expected_size:
+                raise ValueError(f"Arşiv boyutu uyuşmuyor: {path}")
+        else:
+            dataset_dir = raw_root / spec.filename.split(".tar")[0]
+            if not dataset_dir.is_dir():
+                print(f"UYARI: {spec.filename} yerelde yok; 01 için bağlı Drive/arşiv yolunu hazırlayın.")
+    views = load_optional_mapping("PHYSIOLOAD_CAMERA_VIEW_MAP")
+    validate_views(views)
+    poses = load_optional_mapping("PHYSIOLOAD_POSE_LABEL_MAP")
+    if any(not isinstance(v, str) or not v.strip() for v in poses.values()):
+        raise ValueError("Duruş etiketleri boş olmayan metin olmalı")
+    static = validate_protocol("PHYSIOLOAD_STATIC_PROTOCOL", config["static_protocol"])
+    quality = validate_protocol("PHYSIOLOAD_QUALITY_PROTOCOL", config["quality_protocol"])
+    for field in ("fixed_pilot_acceptance_risk", "minimum_coverage"):
+        if not 0 < quality[field] <= 1:
+            raise ValueError(f"{field}: (0, 1] gerekli")
+    fractions = quality["coverage_fractions"]
+    if not isinstance(fractions, list) or not fractions or any(isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 < x <= 1 for x in fractions):
+        raise ValueError("coverage_fractions: (0, 1] aralığında liste gerekli")
+    if quality["minimum_validation_subjects"] < 3 or quality["minimum_classification_subjects"] < 5:
+        raise ValueError("Bağımsız kişi alt sınırı azaltılamaz")
+    load_optional_mapping("PHYSIOLOAD_VERIFIED_LOAD_MAP")
+    actual = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    configured = os.environ.get("PHYSIOLOAD_GIT_COMMIT", "").strip()
+    if not (actual or configured) or (actual and configured and not actual.startswith(configured)):
+        raise RuntimeError("Geçerli kaynak Git commit kaydı gerekli")
+    print("Ön denetim tamamlandı; veri uygunluğu henüz doğrulanmış değildir.")
+    print("Sürüm:", version, "Git:", configured or actual)
+    print("Kamera kaydı:", len(views), "Duruş kaydı:", len(poses))
+    if not views or not poses or not static["confirmed_on_development"] or not quality["confirmed_on_development"]:
+        print("Pilot çalışma: eksik metadata ve onaysız protokoller nihai sonuç olarak sunulamaz.")
 
 
 if __name__ == "__main__":

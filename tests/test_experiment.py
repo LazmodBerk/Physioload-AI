@@ -26,6 +26,7 @@ def test_split_hash_tracks_content(tmp_path: Path):
 
 def test_run_records_required_provenance_and_metrics(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("PHYSIOLOAD_GIT_COMMIT", "test-commit")
+    monkeypatch.delenv("PHYSIOLOAD_PROCESSED_VERSION", raising=False)
     root = tmp_path / "repo"
     (root / "physioload").mkdir(parents=True)
     (root / "physioload_env.py").touch()
@@ -47,7 +48,7 @@ def test_run_records_required_provenance_and_metrics(tmp_path: Path, monkeypatch
     config = json.loads(run.config_path.read_text(encoding="utf-8"))
     metrics = json.loads(run.metrics_path.read_text(encoding="utf-8"))
     assert config["status"] == "completed"
-    assert config["data_version"] == "v4"
+    assert config["data_version"] == "v5_static_research"
     assert config["split_hash"] != "(none)"
     assert config["thresholds"] == {"severe_error_deg": 10.0}
     assert metrics["synthetic_only"] is True

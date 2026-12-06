@@ -23,10 +23,8 @@ FaceQR ile aynı çalışma ilkeleri korunur:
   diskine sessizce yazılmaz.
 - Notebook'lar yerel Jupyter, VS Code yerel kernel, VS Code Colab ve tarayıcı
   Colab ortamlarında aynı akışla çalışır.
-- Her deney deterministik bir `run_id` ile açılır; aynı veri sürümü,
-  model sürümü, parametre, eşik ve seed aynı koşu klasörünü yeniden açar.
-- Koşu kaydı veri sürümü, split hash, model sürümü, eşikler, seed,
-  Git commit, cihaz ve durumu (`running/completed/interrupted/failed`) saklar.
+- Notebooklar sürümlü manifestler, eşik kilidi ve deney kökeni kaydı kullanır.
+- Bağımsız `physioload.experiment` yardımcı modülü deterministik run_id desteğini korur.
 
 Google Drive klasörü: [PhysioLoad_AI_Project](https://drive.google.com/drive/folders/1DLr54GatOzAOhFp_3d9VTbXrqCkr3K-4)
 
@@ -55,13 +53,13 @@ docs/                          mimari, veri erişimi ve kullanım kılavuzları
 
 1. `00_environment_check.ipynb` — ortam, Drive görünürlüğü ve bilimsel sözleşme
 2. `01_dataset_inventory.ipynb` — Drive TAR doğrulama, güvenli çıkarma, Fit3D/MPI-INF-3DHP envanteri ve kişi bazlı ayrım
-3. `02_static_frame_selection.ipynb` — gerçek video/görüntü dizilerinde düşük hareketli kare seçimi
+3. `02_static_frame_selection.ipynb` — eşlenmiş referans yörüngelerinde eklem hızı ve açı değişim hızıyla statik aralık seçimi
 4. `03_pose_model_benchmark.ipynb` — aynı gerçek karelerde ortak `physioload_17` şeması, 3B→2B kamera izdüşümü, MediaPipe/RTMPose PCK ve hız karşılaştırması
 5. `04_biomechanics.ipynb` — gerçek tahminlerden açı, yönelim, asimetri, yaklaşık CoM ve fiziksel olarak koşullu moment
-6. `05_uncertainty_propagation.ipynb` — train referans hatasından bozunum büyüklüğü ve gerçek ölçüm bazlı Monte Carlo
-7. `06_quality_gate_training.ipynb` — train kalibrasyonu ve yalnız validation üzerinde A2/A3/A4 eşik seçimi
+6. `05_uncertainty_propagation.ipynb` — üç normalize bozunum düzeyi, iki eksen ve iki yönle tahmin/referans duyarlılığı
+7. `06_quality_gate_training.ipynb` — A0–A3 risk puanı ve yalnız validation üzerinde eşik kilidi
 8. `07_physical_validity_and_impact_map.ipynb` — dondurulmuş eşiklerle bağımsız ölçüm kararları
-9. `08_evaluation_reporting.ipynb` — yalnız test üzerinde A0–A4, risk-kapsama, durum/gerekçe doğruluğu ve köken bilgili HTML/JSON raporu
+9. `08_evaluation_reporting.ipynb` — eşit kapsamada A0–A3, A4 test kararları, G1–G10 matrisi ve deney kökeni raporu
 
 Aktif veri sürümü Fit3D ve MPI-INF-3DHP kullanır. Human3.6M erişim izni
 alınmadığı için mevcut deney kapsamı dışındadır. Colab'da `01` notebooku
@@ -75,51 +73,59 @@ biçimde `/content/physioload-data/data/raw/v2` altında açılır ve sonraki
 notebooklar yalnız bu yerel açılmış veriyi kullanır. Colab'da başarılı çıkarma
 sonrasında geçici TAR'lar varsayılan olarak silinir; çıkarılmış veri runtime
 boyunca yeniden kullanılır.
-Ham arşiv içeriği `v2` olarak yeniden kullanılır; runtime-yerel kare önbelleği
-ve devam edilebilir toplu checkpoint akışı işleme mantığını değiştirdiği için
-işlenmiş veri sürümü `v4`'tür. `v4`, proje planındaki kişi/veri seti/split
-kapsamını koruyarak her veri seti-split çifti için en fazla 100 denemeyi ve
-deneme başına en fazla 3 düşük hareketli kareyi deterministik seçer. Her 10
-denemede Drive checkpoint'i alınır. Böylece ham yaklaşık 36 GB veri yeniden
-çıkarılmaz ve eski işlenmiş çıktıların üzerine yazılmaz.
-Gerçek lisans/erişim kaydı `PHYSIOLOAD_LICENSE_EVIDENCE` ile veya bu proje
-sürümündeki `configs/dataset_access.v2.json` kaydıyla verilmelidir.
+Ham arşiv sürümü `v2`, işlenmiş veri sürümü `v5_static_research`'tür.
+02, veri seti/split başına en fazla 150 medya işi ve iş başına en fazla
+16 statik aralık temsilcisi seçer. Bu üst sınırlar hedeflerin karşılandığı
+anlamına gelmez. 03, poz sonuçlarını 100 işlik checkpoint gruplarında kaydeder.
 
-`06` çalıştırılmadan önce ağır hata tanımı `PHYSIOLOAD_SEVERE_ERROR_DEG` ile
-kaydedilir. Gerekçe `PHYSIOLOAD_THRESHOLD_JUSTIFICATION` ile verilebilir; boşsa
-10° değeri test verisi görülmeden kaydedilen geçici mühendislik tanımı olarak
-açıkça etiketlenir. Bu değer doğrulanmış klinik standart sayılmaz. A2/A3/A4
-kabul eşikleri yalnız validation bölümünde seçilir.
-Kamera/ölçüm düzlemi uygunluğu tahmin edilmez: doğrulanmış kamera sapmalarını
-`{"Fit3D::cam_0": 0.0, "MPI-INF-3DHP::video_0": 12.5}` biçimindeki bir JSON
-dosyasında tutup yolunu `PHYSIOLOAD_CAMERA_VIEW_MAP` ile vermek zorunludur.
-Statik duruş kapsamı yol adından tahmin edilmez. Manuel semantik etiketler
-`PHYSIOLOAD_POSE_LABEL_MAP` ile verilebilir; verilmezse 03 notebooku gerçek ortak
-landmark geometrisini pelvis merkezine ve gövde ölçeğine göre normalize edip üç
-adsız geometri grubuna ayırır. Statik aday çıktısı proje planındaki asgari
-5 kişi, 30 görüntü ve 3 duruş grubu kapsamını sağlamazsa akış durur.
-Kaynak paket Git checkout değilse nihai rapor için kaynak commit kimliği
-`PHYSIOLOAD_GIT_COMMIT` ile açıkça verilmelidir.
+### Araştırma protokolü
 
-Notebooklar arası çıktılar CSV/JSON/joblib olarak kalıcı alana yazılır. `06`
-eşikleri validation'da dondurur; `08` test bölümünde eşik seçmez. Nihai rapor
-`outputs/reports/<version>/physioload_a0_a4_report.html` ve aynı adlı JSON yan dosyasıdır.
+A0 kritik landmark güveni (C), A1 görünürlük (V), A2 kamera/düzlem ve
+geometri (B/G), A3 tahmin duyarlılığı (U), A4 fiziksel hesaplanabilirlik ve
+kilitli eşik kararını değerlendirir. A0–A3 mevcut özelliklerin ortalamasını
+kullanır; eksik görünürlük puanı uydurulmaz. 05, 0.001/0.002/0.004 görüntü
+köşegeni oranlarında x/y ve ± bozunum uygular; Monte Carlo ana deney değildir.
+Zamansal medyan yalnız `PHYSIOLOAD_RUN_TEMPORAL_AUX=1` ile ayrı alt deneydir.
+Logistic regression eski yardımcı deney desteği olarak kalır, v5 ana risk
+skorunun yerine geçmez.
 
-Gerçek veri notebook zincirinden önce `configs/camera_views.example.json`
-dosyasını kopyalayıp doğrulanmış gerçek kamera kimlikleriyle doldurun.
-Manuel ve semantik duruş etiketleri varsa `configs/pose_labels.example.json`
-kullanılabilir; verilmezse 03 notebooku gerçek, normalize landmark geometrisinden
-üç adsız duruş grubu (`geometry_group_1..3`) üretir. Ardından gerekli ortam
-değişkenlerini ayarlayıp ön denetimi çalıştırın:
+30 görüntü/5 kişi/3 duruş tasarım ön denemesi; 150 eşlenmiş görüntü/5 kişi
+ön doğrulama; 1000 eşlenmiş görüntü/10 kişi/3 duruş/3 eklem göstergesi/2 görünüm
+ana deney hedefidir. 08 bunları gerçek geçerli çiftlerden denetler.
+Kişi bazlı ayrım her veri setinde korunur. Test üzerinde eşik seçilmez.
+
+### Gerçek veri ve pilot ayarları
+
+- `PHYSIOLOAD_DATASET_ARCHIVE_ROOT`: yerel veya bağlı arşiv dizini.
+- `PHYSIOLOAD_STAGE_AND_EXTRACT=1`: yerel ilk çıkarma için.
+- `PHYSIOLOAD_CAMERA_VIEW_MAP`: isteğe bağlı doğrulanmış kamera JSON'u; sayısal
+  derece veya `label, deviation_deg, plane_valid, bilateral_comparable,
+  fit3d_overlay_verified, fps` alanlarını içeren nesneler. Eksik bilgi bilinmeyen
+  kalır; doğrulanmamış fiziksel hesap üretilmez.
+- `PHYSIOLOAD_POSE_LABEL_MAP`: isteğe bağlı gerçek deneme/görüntü/kare
+  etiketleri. Eksik etiketler unknown kalır, otomatik semantik etiket uydurulmaz.
+- `PHYSIOLOAD_STATIC_PROTOCOL` ve `PHYSIOLOAD_QUALITY_PROTOCOL`: 02 ve 06 için
+  isteğe bağlı JSON ayarları. `configs/default.yaml` notebook varsayılanlarının
+  belgesidir; notebooklar YAML'dan otomatik yüklemez. Onay bayrağı varsayılan
+  false olup gerçek geliştirme doğrulaması ve gerekçe olmadan true yapılmamalıdır.
+- `PHYSIOLOAD_VERIFIED_LOAD_MAP`: koşullu dış yük tanımı, yalnız doğrulanmış
+  fiziksel girdilerle. Eksik yükte moment reddedilir.
+- `PHYSIOLOAD_PROCESSED_VERSION`: protokol/metadata değişirse yeni sürüm seçin.
+- `PHYSIOLOAD_CODE_ROOT`: yerel checkout yolu; kaynak pakette
+  `PHYSIOLOAD_GIT_COMMIT` gerekir.
 
 ```bash
 python scripts/preflight_notebooks.py
+python scripts/build_rich_notebooks.py
+python -m pytest -q
 ```
 
-Ön denetim; Fit3D ve MPI-INF-3DHP arşivlerini, lisans kaydını, sayısal kamera
-sapmalarını ve Git commit bilgisini zorunlu tutar. Manuel duruş haritası verilirse
-en az üç farklı etiket denetlenir. Örnek/null değerler deney girdisi olarak
-kabul edilmez.
+Notebook üretici artık kanonik notebookları doğrular; eski v4 hücrelerini
+yeniden yazmaz. Temiz bir kopya için
+`python scripts/build_rich_notebooks.py --output-dir /tmp/physioload-notebooks`.
+Ön denetimin geçmesi nihai veri doğrulaması değildir. Rapor
+`outputs/reports/<version>/physioload_a0_a4_report.html` ve
+`experiment_provenance.json`, G1–G10 CSV dosyalarını içerir.
 
 Bu proje sürümünde kullanıcı tarafından doğrulanan veri erişimi ve Drive'da
 gözlenen arşiv adı/boyutu `configs/dataset_access.v2.json` içinde kayıtlıdır.
@@ -132,8 +138,7 @@ notebook'ları değiştirmez. Çalıştırılmış kopyaları Drive'da
 
 ## Deney kaydı
 
-FaceQR'daki koşu mantığı PhysioLoad alanına `physioload.experiment` ile
-uyarlanmıştır:
+Aşağıdaki bağımsız yardımcı örnek, ana v5 notebook akışının parçası değildir; örnek metrik gerçek deney sonucu değildir.
 
 ```python
 from physioload.experiment import start_run
@@ -141,12 +146,12 @@ from physioload.experiment import start_run
 run = start_run(
     env,
     "quality-gate-calibration",
-    params={"estimator": "logistic_regression"},
+    params={"estimator": "example"},
     thresholds={"severe_error_deg": 10.0},
-    model_version="quality-gate-logreg-v1",
+    model_version="example-v1",
     seed=42,
 )
-run.record_metrics({"auroc": 0.91}, split="validation")
+run.record_metrics({"auroc": 0.91}, split="validation", synthetic_only=True)
 run.mark("completed")
 ```
 
