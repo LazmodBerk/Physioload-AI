@@ -19,7 +19,7 @@ def code(text: str) -> dict:
 
 
 BOOTSTRAP = r'''# Ortak ortam kurulumu: kod runtime'da, veri ve çıktılar kalıcı Drive alanında.
-import os, sys
+import os, subprocess, sys
 from pathlib import Path
 
 if "google.colab" in sys.modules:
@@ -31,11 +31,55 @@ if "google.colab" in sys.modules:
 else:
     drive_project = None
 
+repo_url = os.environ.get(
+    "PHYSIOLOAD_REPO_URL",
+    "https://github.com/LazmodBerk/Physioload-AI.git",
+).strip()
+repo_branch = os.environ.get("PHYSIOLOAD_REPO_BRANCH", "develop").strip()
+colab_checkout = Path("/content/physioload-ai")
+
+if "google.colab" in sys.modules:
+    if not repo_url:
+        raise RuntimeError("PHYSIOLOAD_REPO_URL boş olamaz.")
+    if not repo_branch:
+        raise RuntimeError("PHYSIOLOAD_REPO_BRANCH boş olamaz.")
+    if (colab_checkout / ".git").is_dir():
+        subprocess.run(
+            ["git", "-C", str(colab_checkout), "fetch", "--depth", "1", "origin", repo_branch],
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(colab_checkout), "checkout", repo_branch],
+            check=True,
+        )
+        subprocess.run(
+            [
+                "git", "-C", str(colab_checkout), "merge", "--ff-only",
+                f"origin/{repo_branch}",
+            ],
+            check=True,
+        )
+    elif colab_checkout.exists():
+        raise RuntimeError(
+            f"{colab_checkout} var fakat Git deposu değil; yolu temizleyin veya "
+            "PHYSIOLOAD_REPO_URL/PHYSIOLOAD_REPO_BRANCH ayarlarını doğrulayın."
+        )
+    else:
+        subprocess.run(
+            [
+                "git", "clone", "--depth", "1", "--branch", repo_branch,
+                "--single-branch", repo_url, str(colab_checkout),
+            ],
+            check=True,
+        )
+
 here = Path.cwd().resolve()
-candidates = [here, *here.parents, Path("/content/physioload-ai")]
+candidates = [colab_checkout, here, *here.parents]
 code_root = next((p for p in candidates if (p / "physioload_env.py").exists()), None)
 if code_root is None:
-    raise FileNotFoundError("physioload_env.py bulunamadı; önce proje kodunu runtime'a alın.")
+    raise FileNotFoundError(
+        "physioload_env.py bulunamadı; GitHub checkout ve yerel proje yolu denetlendi."
+    )
 if str(code_root) not in sys.path:
     sys.path.insert(0, str(code_root))
 

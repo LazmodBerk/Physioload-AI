@@ -19,11 +19,12 @@ proje kodu                     GPU / geçici disk             data ve users/berk
 4. Google hesabıyla oturum açın ve gerekiyorsa GPU runtime seçin.
 5. İlk hücreyi çalıştırın; Drive bağlama isteğini onaylayın.
 
-İlk hücre önce `PHYSIOLOAD_REPO_URL` değişkenini kontrol eder. Özel GitHub deposu
-hazır değilse Drive'daki `code/physioload-source.zip` anlık görüntüsünü açar. Bu
-sayede sistem şimdi çalışır. GitHub deposu açıldığında `.env` veya Colab Secrets
-üzerinden repo URL'si tanımlanarak FaceQR'daki kod-Git/veri-Drive düzenine tam
-geçiş yapılır.
+İlk hücre, varsayılan olarak
+`https://github.com/LazmodBerk/Physioload-AI.git` deposunun `develop` dalını
+`/content/physioload-ai` altına sığ klonlar. Checkout zaten varsa
+`origin/develop` alınır ve yalnız fast-forward güncellemesi yapılır; runtime'daki
+yerel değişiklikler zorla silinmez. Farklı bir depo veya dal gerektiğinde
+`PHYSIOLOAD_REPO_URL` ve `PHYSIOLOAD_REPO_BRANCH` değişkenleri kullanılabilir.
 
 Varsayılan kalıcı kök
 `/content/drive/MyDrive/PhysioLoad_AI_Project` dizinidir. Farklı bir klasör adı
@@ -51,17 +52,9 @@ Eğitimden önce şunları doğrulayın:
 - `artifacts root` PhysioLoad Drive klasörü
 - `processed ver` doğru veri sürümü
 
-## GitHub'a geçiş
+## GitHub kaynağı
 
-Yerel proje bir Git çalışma ağacı olarak hazırlanmıştır. Özel depo URL'si
-oluşturulduğunda:
-
-```powershell
-git remote add origin <özel-depo-url>
-git push -u origin develop
-```
-
-Sonra `PHYSIOLOAD_REPO_URL` ve gerekirse `PHYSIOLOAD_REPO_BRANCH=develop`
-tanımlanır. Özel depoda Colab için FaceQR ile aynı read-only deploy-key yöntemi
-önerilir; gizli anahtar notebook'a veya Git'e eklenmez.
+Varsayılan HTTPS deposu herkese açık olduğu için Colab'da kimlik bilgisi
+gerekmez. Depo özel yapılırsa `PHYSIOLOAD_REPO_URL` için erişim yöntemi Colab
+Secrets üzerinden kurulmalıdır; erişim anahtarı notebook'a veya Git'e yazılmaz.
 
