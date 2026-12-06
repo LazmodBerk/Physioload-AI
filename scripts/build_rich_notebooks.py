@@ -49,18 +49,19 @@ if "google.colab" in sys.modules:
         raise RuntimeError("PHYSIOLOAD_REPO_BRANCH boş olamaz.")
     if (colab_checkout / ".git").is_dir():
         subprocess.run(
+            ["git", "-C", str(colab_checkout), "remote", "set-url", "origin", repo_url],
+            check=True,
+        )
+        subprocess.run(
             ["git", "-C", str(colab_checkout), "fetch", "--depth", "1", "origin", repo_branch],
             check=True,
         )
         subprocess.run(
-            ["git", "-C", str(colab_checkout), "checkout", repo_branch],
+            ["git", "-C", str(colab_checkout), "reset", "--hard", "FETCH_HEAD"],
             check=True,
         )
         subprocess.run(
-            [
-                "git", "-C", str(colab_checkout), "merge", "--ff-only",
-                f"origin/{repo_branch}",
-            ],
+            ["git", "-C", str(colab_checkout), "clean", "-fdq"],
             check=True,
         )
     elif colab_checkout.exists():

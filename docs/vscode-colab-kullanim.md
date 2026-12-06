@@ -22,9 +22,11 @@ proje kodu                     GPU / geçici disk             data ve users/berk
 İlk hücre, varsayılan olarak
 `https://github.com/LazmodBerk/Physioload-AI.git` deposunun `develop` dalını
 `/content/physioload-ai` altına sığ klonlar. Checkout zaten varsa
-`origin/develop` alınır ve yalnız fast-forward güncellemesi yapılır; runtime'daki
-yerel değişiklikler zorla silinmez. Farklı bir depo veya dal gerektiğinde
-`PHYSIOLOAD_REPO_URL` ve `PHYSIOLOAD_REPO_BRANCH` değişkenleri kullanılabilir.
+seçilen dal `FETCH_HEAD` olarak alınır; yalnız geçici runtime kod kopyası bu
+commit'e eşitlenip izlenmeyen runtime dosyaları temizlenir. Kalıcı veri ve
+çıktılar Drive altında olduğundan bu işlem onlara dokunmaz. Farklı bir depo veya
+dal gerektiğinde `PHYSIOLOAD_REPO_URL` ve `PHYSIOLOAD_REPO_BRANCH` değişkenleri
+kullanılabilir.
 
 Varsayılan kalıcı kök
 `/content/drive/MyDrive/PhysioLoad_AI_Project` dizinidir. Farklı bir klasör adı
