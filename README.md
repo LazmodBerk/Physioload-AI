@@ -75,6 +75,10 @@ biçimde `/content/physioload-data/data/raw/v2` altında açılır ve sonraki
 notebooklar yalnız bu yerel açılmış veriyi kullanır. Colab'da başarılı çıkarma
 sonrasında geçici TAR'lar varsayılan olarak silinir; çıkarılmış veri runtime
 boyunca yeniden kullanılır.
+Ham arşiv içeriği `v2` olarak yeniden kullanılır; runtime-yerel kare önbelleği
+ve devam edilebilir toplu checkpoint akışı işleme mantığını değiştirdiği için
+işlenmiş veri sürümü `v3`'tür. Böylece ham yaklaşık 36 GB veri yeniden
+çıkarılmaz ve eski `v2` işlenmiş çıktılarının üzerine yazılmaz.
 Gerçek lisans/erişim kaydı `PHYSIOLOAD_LICENSE_EVIDENCE` ile veya bu proje
 sürümündeki `configs/dataset_access.v2.json` kaydıyla verilmelidir.
 

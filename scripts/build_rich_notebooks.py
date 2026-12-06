@@ -144,6 +144,9 @@ archive_root = Path(os.environ.get(
     str(default_archive_root),
 )).expanduser().resolve()
 env = setup_environment(root=code_root, raw_data_root=cache_root)
+raw_version = os.environ.get("PHYSIOLOAD_RAW_VERSION", "v2").strip()
+if not raw_version or any(character in raw_version for character in "/\\"):
+    raise ValueError("PHYSIOLOAD_RAW_VERSION basit bir dizin adı olmalıdır.")
 prediction_dir = env.predictions_dir / env.processed_version
 metric_dir = env.metrics_dir / env.processed_version
 calibrator_dir = env.calibrators_dir / env.processed_version
@@ -210,7 +213,7 @@ from physioload.data_archives import discover_dataset_archives, stage_dataset_ar
 from physioload.drive_archives import locate_mounted_drive_archives
 
 dataset_keys = {"Fit3D": "fit3d", "MPI-INF-3DHP": "mpi_inf_3dhp"}
-versioned_raw_root = env.raw_dir / env.processed_version
+versioned_raw_root = env.raw_dir / raw_version
 raw_roots = {"Fit3D": versioned_raw_root / "fit3d", "MPI-INF-3DHP": versioned_raw_root / "mpi_inf_3dhp"}
 raw_ready = all(root.exists() and any(root.rglob("*")) for root in raw_roots.values())
 stage_default = "1" if "google.colab" in sys.modules else "0"
@@ -319,77 +322,24 @@ print(inventory.groupby(["dataset", "split"]).size())
 ''')],
 
 "02_static_frame_selection.ipynb": [
-md("# 02 — Gerçek kayıtlardan statik kare seçimi\nVideo ve görüntü dizilerinde görüntü hareketini ölçer; seçilen gerçek kareleri sürümlü ara çıktıya yazar."), md(CONTRACT), code(BOOTSTRAP),
-code(r'''import cv2, hashlib, numpy as np, pandas as pd
+md("# 02 — Gerçek kayıtlardan statik kare seçimi\nVideo ve görüntü dizilerinde görüntü hareketini ölçer; seçilen gerçek kareleri önce hızlı runtime diskine, toplu checkpoint'leri Drive'a yazar ve yeniden çalıştırıldığında kaldığı yerden devam eder."), md(CONTRACT), code(BOOTSTRAP),
+code(r'''import pandas as pd
 from physioload.data import assert_sample_coverage
-from physioload.static_selection import select_static_frames
+from physioload.runtime_cache import run_static_frame_selection
 inventory = pd.read_csv(env.metadata_dir / env.processed_version / "dataset_inventory.csv")
-out_dir = env.interim_dir / "static_frames" / env.processed_version
-out_dir.mkdir(parents=True, exist_ok=True)
+local_out_dir = cache_root / "work" / env.processed_version / "static_frames"
+checkpoint_dir = interim_version_dir / "static_selection_checkpoint"
 stride = int(os.environ.get("PHYSIOLOAD_FRAME_STRIDE", "10"))
 max_trials = int(os.environ.get("PHYSIOLOAD_MAX_TRIALS", "0"))
-
-def video_candidates(row):
-    capture = cv2.VideoCapture(row.image_path)
-    indices, gray = [], []
-    index = 0
-    while True:
-        ok, frame = capture.read()
-        if not ok: break
-        if index % stride == 0:
-            indices.append(index)
-            gray.append(cv2.resize(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), (160, 120)))
-        index += 1
-    capture.release()
-    if len(indices) < 5: return []
-    activity = np.r_[np.nan, [np.mean(cv2.absdiff(gray[i-1], gray[i])) for i in range(1, len(gray))]]
-    selected = select_static_frames(activity, frame_indices=np.asarray(indices), window=min(5, len(indices)), quantile=0.25)
-    capture = cv2.VideoCapture(row.image_path)
-    output=[]
-    for selected_index in selected.frame_indices:
-        capture.set(cv2.CAP_PROP_POS_FRAMES, int(selected_index))
-        ok, frame = capture.read()
-        if ok: output.append((int(selected_index),frame,float(selected.threshold)))
-    capture.release()
-    return output
-
-selected_rows = []
-videos = inventory[inventory.source_kind == "video"]
-if max_trials > 0: videos = videos.head(max_trials)
-for row in videos.itertuples(index=False):
-    for frame_index, frame, threshold in video_candidates(row):
-        name = hashlib.sha256(f"{row.image_id}:{frame_index}".encode()).hexdigest()[:20] + ".jpg"
-        target = out_dir / name
-        cv2.imwrite(str(target), frame)
-        payload = row._asdict(); payload.update({"static_frame_path": str(target), "selected_frame_index": frame_index,
-                                                 "static_threshold": threshold, "selection_method": "grayscale_frame_difference"})
-        selected_rows.append(payload)
-
-# Görüntü dizileri de kendi deneme/kamera grupları içinde zamansal olarak seçilir.
-image_groups = inventory[inventory.source_kind == "image"].groupby(["dataset","subject_id","trial_id","camera_id"], dropna=False)
-for _, group in image_groups:
-    group=group.sort_values("frame_index")
-    thumbs=[]; valid_rows=[]
-    for row in group.itertuples(index=False):
-        image=cv2.imread(str(row.image_path),cv2.IMREAD_GRAYSCALE)
-        if image is not None:
-            thumbs.append(cv2.resize(image,(160,120))); valid_rows.append(row)
-    if len(valid_rows)==1:
-        chosen=[(valid_rows[0],np.nan,"provided_still_image")]
-    elif len(valid_rows)>=5:
-        activity=np.r_[np.nan,[np.mean(cv2.absdiff(thumbs[i-1],thumbs[i])) for i in range(1,len(thumbs))]]
-        frame_numbers=np.asarray([int(row.frame_index) for row in valid_rows])
-        selection=select_static_frames(activity,frame_indices=frame_numbers,window=min(5,len(valid_rows)),quantile=0.25)
-        by_frame={int(row.frame_index):row for row in valid_rows}
-        chosen=[(by_frame[int(index)],float(selection.threshold),"image_sequence_difference") for index in selection.frame_indices]
-    else:
-        continue
-    for row,threshold,method in chosen:
-        payload=row._asdict(); payload.update({"static_frame_path":row.image_path,"selected_frame_index":row.frame_index,
-                                               "static_threshold":threshold,"selection_method":method})
-        selected_rows.append(payload)
-static_frames = pd.DataFrame(selected_rows)
-if static_frames.empty: raise RuntimeError("Hiç statik kare üretilemedi.")
+checkpoint_every = int(os.environ.get("PHYSIOLOAD_CHECKPOINT_EVERY", "25"))
+static_frames = run_static_frame_selection(
+    inventory,
+    local_image_dir=local_out_dir,
+    checkpoint_dir=checkpoint_dir,
+    stride=stride,
+    max_trials=max_trials,
+    checkpoint_every=checkpoint_every,
+)
 assert_sample_coverage(static_frames.to_dict("records"), minimum_subjects=5,
                        minimum_samples=30, minimum_pose_labels=0)
 static_frames.to_csv(interim_version_dir / "static_frames.csv", index=False)
@@ -401,20 +351,33 @@ md("# 03 — Ortak şemada gerçek poz modeli karşılaştırması\nAynı gerçe
 code(r'''import cv2, numpy as np, pandas as pd
 from physioload.pose import MediaPipePoseEstimator, RTMPoseEstimator
 from physioload.landmarks import COMMON_LANDMARKS, map_to_common
+from physioload.runtime_cache import ResumableCsvBatches, restore_frame_parts
 from physioload.reference import (load_mpi_inf_3dhp_reference, load_named_json_reference, camera_index_from_name,
                                   load_mpi_camera_calibration, load_camera_json, validated_reference_projection)
 
 frames = pd.read_csv(interim_version_dir / "static_frames.csv")
+local_frame_dir = cache_root / "work" / env.processed_version / "static_frames"
+restore_frame_parts(interim_version_dir / "static_selection_checkpoint", local_frame_dir)
+video_mask = frames.selection_method.eq("grayscale_frame_difference")
+frames.loc[video_mask, "static_frame_path"] = frames.loc[video_mask, "static_frame_path"].map(
+    lambda value: str(local_frame_dir / Path(str(value)).name)
+)
 limit = int(os.environ.get("PHYSIOLOAD_MAX_FRAMES", "0"))
 if limit > 0: frames = frames.head(limit)
 models = {"mediapipe": MediaPipePoseEstimator(), "rtmpose": RTMPoseEstimator()}
+pose_store = ResumableCsvBatches(interim_version_dir / "pose_checkpoint")
+pose_checkpoint_every = int(os.environ.get("PHYSIOLOAD_POSE_CHECKPOINT_EVERY", "100"))
 rows = []
+pending_jobs = []
 def reference_frame_index(sample):
     if sample.source_kind == "video": return int(sample.selected_frame_index)
     key = "PHYSIOLOAD_MPI_IMAGE_FRAME_BASE" if sample.dataset == "MPI-INF-3DHP" else "PHYSIOLOAD_FIT3D_IMAGE_FRAME_BASE"
     base = int(os.environ.get(key, "1" if sample.dataset == "MPI-INF-3DHP" else "0"))
     return int(sample.selected_frame_index) - base
 for sample in frames.itertuples(index=False):
+    job = f"{sample.image_id}::{sample.selected_frame_index}"
+    if job in pose_store.completed_jobs:
+        continue
     bgr = cv2.imread(str(sample.static_frame_path))
     if bgr is None: raise FileNotFoundError(sample.static_frame_path)
     rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
@@ -454,7 +417,15 @@ for sample in frames.itertuples(index=False):
                          "x": reference_xy[i,0], "y": reference_xy[i,1], "confidence": 1.0,
                          "observed": bool(reference_valid[i]), "inference_ms": 0.0, "error": "",
                          "projection_error_px": projection_error, "projection_convention": convention})
-predictions = pd.DataFrame(rows)
+    pending_jobs.append(job)
+    if len(pending_jobs) >= pose_checkpoint_every:
+        pose_store.append(rows, pending_jobs)
+        print(f"Poz ilerlemesi: {len(pose_store.completed_jobs)}/{len(frames)} kare")
+        rows = []; pending_jobs = []
+pose_store.append(rows, pending_jobs)
+predictions = pose_store.load()
+if predictions.empty: raise RuntimeError("Poz tahmini üretilemedi.")
+predictions=predictions.drop_duplicates(["image_id","sample_frame","backend","landmark"],keep="last").reset_index(drop=True)
 from physioload.data import assert_sample_coverage
 from physioload.static_selection import normalized_posture_descriptor, cluster_posture_descriptors
 
@@ -574,6 +545,7 @@ print(measurements.groupby(["backend","measurement"]).physically_computable.mean
 md("# 05 — Gerçek hata dağılımından ölçüm duyarlılığı\nBozunum büyüklüğünü yalnız train referans hatalarından çıkarır ve test etiketlerine bakmadan ölçüm bazlı Monte Carlo uygular."), md(CONTRACT), code(BOOTSTRAP),
 code(r'''import numpy as np, pandas as pd
 from physioload.geometry import joint_angle_degrees
+from physioload.runtime_cache import ResumableCsvBatches
 from physioload.sensitivity import measurement_sensitivity_profile
 pred = pd.read_csv(prediction_dir / "landmarks_common.csv")
 pred = pred[pred.landmark != "__failure__"]
@@ -588,8 +560,13 @@ if sigma.empty: raise RuntimeError("Train referans eşleşmesi yok; gerçek bozu
 definitions = {"left_knee_angle": ("left_hip","left_knee","left_ankle"), "right_knee_angle": ("right_hip","right_knee","right_ankle"),
                "left_elbow_angle": ("left_shoulder","left_elbow","left_wrist"), "right_elbow_angle": ("right_shoulder","right_elbow","right_wrist")}
 rows=[]
+sensitivity_store=ResumableCsvBatches(interim_version_dir/"sensitivity_checkpoint")
+sensitivity_checkpoint_every=int(os.environ.get("PHYSIOLOAD_SENSITIVITY_CHECKPOINT_EVERY","100"))
+pending_jobs=[]
 for key, group in estimated.groupby(["image_id","sample_frame","split","backend"]):
     image_id, frame, split, backend = key
+    job=f"{image_id}::{frame}::{backend}"
+    if job in sensitivity_store.completed_jobs: continue
     points={r.landmark:np.array([r.x,r.y]) for r in group.itertuples() if bool(r.observed) and np.isfinite(r.x+r.y)}
     for measurement,(a,b,c) in definitions.items():
         if not all(x in points and (backend,x) in sigma.index for x in (a,b,c)): continue
@@ -601,8 +578,15 @@ for key, group in estimated.groupby(["image_id","sample_frame","split","backend"
             rows.append({"image_id":image_id,"sample_frame":frame,"split":split,"backend":backend,"measurement":measurement,
                          "landmark":impact.landmark,"sigma_px":scale,"mean_change_deg":impact.mean_absolute_change,
                          "q95_change_deg":impact.quantile_change,"valid_samples":impact.valid_samples})
-sensitivity=pd.DataFrame(rows)
+    pending_jobs.append(job)
+    if len(pending_jobs)>=sensitivity_checkpoint_every:
+        sensitivity_store.append(rows,pending_jobs)
+        print(f"Duyarlılık ilerlemesi: {len(sensitivity_store.completed_jobs)} grup")
+        rows=[]; pending_jobs=[]
+sensitivity_store.append(rows,pending_jobs)
+sensitivity=sensitivity_store.load()
 if sensitivity.empty: raise RuntimeError("Duyarlılık profili üretilemedi.")
+sensitivity=sensitivity.drop_duplicates(["image_id","sample_frame","backend","measurement","landmark"],keep="last").reset_index(drop=True)
 sensitivity["normalized_impact"]=sensitivity.groupby(["image_id","sample_frame","backend","measurement"]).q95_change_deg.transform(
     lambda values: values/max(values.max(),np.finfo(float).eps))
 sensitivity.to_csv(metric_dir / "measurement_sensitivity.csv",index=False)

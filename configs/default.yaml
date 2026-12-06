@@ -1,7 +1,7 @@
 project:
   name: PhysioLoad AI
   seed: 42
-  processed_version: v2
+  processed_version: v3
 
 data:
   # Human3.6M erişimi henüz onaylanmadığı için aktif deney kapsamına alınmaz.
