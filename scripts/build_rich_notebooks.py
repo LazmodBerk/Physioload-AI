@@ -115,6 +115,19 @@ if "google.colab" in sys.modules:
         )
         importlib.invalidate_caches()
 
+# Git checkout'u runtime diskinde güncellendiğinde kernel eski modül nesnelerini
+# bellekte tutabilir. Yeni eklenen adların görünmesi için proje modüllerini
+# yeniden yüklemeye zorla; veri ve çıktı nesneleri henüz oluşturulmadı.
+for module_name in [
+    name
+    for name in sys.modules
+    if name == "physioload_env"
+    or name == "physioload"
+    or name.startswith("physioload.")
+]:
+    del sys.modules[module_name]
+importlib.invalidate_caches()
+
 from physioload.data_archives import discover_dataset_archives
 from physioload_env import setup_environment
 cache_root = Path(os.environ.get(

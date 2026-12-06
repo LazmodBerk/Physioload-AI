@@ -21,7 +21,9 @@ proje kodu                     GPU / geçici disk             data ve users/berk
 
 İlk hücre Colab'da eksikse `mediapipe`, `rtmlib` ve `onnxruntime`
 bağımlılıklarını sabitlenmiş sürümleriyle otomatik kurar. Kurulu paketler sonraki
-çalıştırmalarda yeniden indirilmez.
+çalıştırmalarda yeniden indirilmez. Git checkout'u güncellendikten sonra eski
+`physioload` modülleri kernel belleğinden çıkarılıp yeniden yüklenir; yeni kodu
+görmek için normalde kernel'i elle yeniden başlatmak gerekmez.
 
 İlk hücre, varsayılan olarak
 `https://github.com/LazmodBerk/Physioload-AI.git` deposunun `develop` dalını
