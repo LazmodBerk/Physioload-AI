@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from physioload.evaluation import make_ablation_statuses, select_acceptance_threshold
 from physioload.reporting import write_html_report
@@ -28,3 +29,13 @@ def test_html_report_requires_and_records_provenance(tmp_path):
         limitations=["demo"])
     assert path.exists() and path.with_suffix(".json").exists()
     assert "data_version" in path.read_text()
+
+
+def test_html_report_rejects_unknown_git_commit(tmp_path):
+    with pytest.raises(ValueError, match="empty report provenance"):
+        write_html_report(
+            tmp_path / "report.html", title="Test", summaries={},
+            provenance={"data_version": "v2", "model_version": "m1", "thresholds": {},
+                        "seed": 42, "git_commit": "(unknown)"},
+            limitations=[],
+        )

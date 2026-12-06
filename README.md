@@ -81,12 +81,29 @@ yalnız başlangıç protokol değeridir; doğrulanmış klinik standart değild
 Kamera/ölçüm düzlemi uygunluğu tahmin edilmez: doğrulanmış kamera sapmalarını
 `{"Fit3D::cam_0": 0.0, "MPI-INF-3DHP::video_0": 12.5}` biçimindeki bir JSON
 dosyasında tutup yolunu `PHYSIOLOAD_CAMERA_VIEW_MAP` ile vermek zorunludur.
+Statik duruş kapsamı da yol adından tahmin edilmez: en az üç duruşu `image_id`
+veya `trial_id` anahtarlarıyla eşleyen JSON dosyası
+`PHYSIOLOAD_POSE_LABEL_MAP` ile verilmelidir. Statik aday çıktısı proje planındaki
+asgari 5 kişi, 30 görüntü ve 3 duruş kapsamını sağlamazsa akış durur.
 Kaynak paket Git checkout değilse nihai rapor için kaynak commit kimliği
 `PHYSIOLOAD_GIT_COMMIT` ile açıkça verilmelidir.
 
 Notebooklar arası çıktılar CSV/JSON/joblib olarak kalıcı alana yazılır. `06`
 eşikleri validation'da dondurur; `08` test bölümünde eşik seçmez. Nihai rapor
 `outputs/reports/<version>/physioload_a0_a4_report.html` ve aynı adlı JSON yan dosyasıdır.
+
+Gerçek veri notebook zincirinden önce, `configs/camera_views.example.json` ve
+`configs/pose_labels.example.json` dosyalarını kopyalayıp doğrulanmış gerçek
+kimliklerle doldurun. Ardından gerekli ortam değişkenlerini ayarlayıp ön denetimi
+çalıştırın:
+
+```bash
+python scripts/preflight_notebooks.py
+```
+
+Ön denetim; Fit3D ve MPI-INF-3DHP arşivlerini, lisans kaydını, en az üç
+gerçek duruş etiketini, sayısal kamera sapmalarını ve Git commit bilgisini
+zorunlu tutar. Örnek/null değerler deney girdisi olarak kabul edilmez.
 
 Tüm notebook'ları toplu çalıştıran `scripts/run_all_notebooks.py`, kaynak
 notebook'ları değiştirmez. Çalıştırılmış kopyaları Drive'da
@@ -142,7 +159,7 @@ Kod çekirdeğini hızlı doğrulamak için:
 
 ```powershell
 python scripts/smoke_test.py
-python -m pytest -v  # 49 test passed
+python -m pytest -q
 ```
 
 VS Code + Colab adımları için [kullanım kılavuzuna](docs/vscode-colab-kullanim.md)

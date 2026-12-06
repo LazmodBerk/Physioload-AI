@@ -1,0 +1,9 @@
+{
+  "_description": "Gerçek image_id veya trial_id anahtarını doğrulanmış statik duruş etiketiyle eşleyin. Veri erişimi olmadan kimlik uydurmayın.",
+  "_key_format": "<image_id veya trial_id>",
+  "_required_minimum_distinct_labels": 3,
+  "_examples_only_do_not_use_as_measurements": {
+    "Fit3D::<gercek_trial_id>": null,
+    "MPI-INF-3DHP::<gercek_trial_id>": null
+  }
+}

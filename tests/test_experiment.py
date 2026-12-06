@@ -24,7 +24,8 @@ def test_split_hash_tracks_content(tmp_path: Path):
     assert split_hash(splits) != first
 
 
-def test_run_records_required_provenance_and_metrics(tmp_path: Path):
+def test_run_records_required_provenance_and_metrics(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("PHYSIOLOAD_GIT_COMMIT", "test-commit")
     root = tmp_path / "repo"
     (root / "physioload").mkdir(parents=True)
     (root / "physioload_env.py").touch()

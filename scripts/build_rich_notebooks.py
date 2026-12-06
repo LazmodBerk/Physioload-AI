@@ -68,6 +68,7 @@ CONTRACT = """## Deney sözleşmesi
 - Aynı kişi ve deneme train/validation/test bölümleri arasında karışamaz.
 - Eşikler yalnız validation bölümünde seçilir; test yalnız dondurulmuş son değerlendirmedir.
 - Dış moment için doğrulanmış metrik ölçek, yük büyüklüğü, uygulama noktası ve yönü zorunludur.
+- Yaklaşık CoM, Winter (2009) katsayı kaynağı ve görüntü izdüşüm düzlemiyle kaydedilir.
 - Her çıktı bağımsız olarak `ACCEPTED`, `REJECTED` veya `NOT_COMPUTABLE` olur.
 """
 
@@ -146,6 +147,15 @@ if inventory.empty or inventory.subject_id.eq("unknown_subject").any():
     raise ValueError("Envanter boş veya çözümlenemeyen subject_id içeriyor; veri yerleşimini kontrol edin.")
 if not inventory.image_path.map(Path).map(Path.exists).all():
     raise FileNotFoundError("Envanterde var olmayan medya yolu bulundu.")
+pose_map_path=os.environ.get("PHYSIOLOAD_POSE_LABEL_MAP","").strip()
+pose_map=json.loads(Path(pose_map_path).read_text(encoding="utf-8")) if pose_map_path else {}
+inventory["pose_label"]=[pose_map.get(image_id,pose_map.get(trial_id,pose_label))
+                         for image_id,trial_id,pose_label in zip(inventory.image_id,inventory.trial_id,inventory.pose_label)]
+if inventory.pose_label.fillna("unknown").str.lower().isin({"","unknown","unknown_pose","none","nan"}).any():
+    raise RuntimeError(
+        "En az üç statik duruşu açıkça etiketlemek için PHYSIOLOAD_POSE_LABEL_MAP gereklidir; "
+        "JSON anahtarı image_id veya trial_id olabilir."
+    )
 view_map_path=os.environ.get("PHYSIOLOAD_CAMERA_VIEW_MAP","").strip()
 view_map=json.loads(Path(view_map_path).read_text(encoding="utf-8")) if view_map_path else {}
 inventory["view_deviation_deg"]=[view_map.get(f"{dataset}::{camera}",np.nan) for dataset,camera in zip(inventory.dataset,inventory.camera_id)]
@@ -173,6 +183,7 @@ print(inventory.groupby(["dataset", "split"]).size())
 "02_static_frame_selection.ipynb": [
 md("# 02 — Gerçek kayıtlardan statik kare seçimi\nVideo ve görüntü dizilerinde görüntü hareketini ölçer; seçilen gerçek kareleri sürümlü ara çıktıya yazar."), md(CONTRACT), code(BOOTSTRAP),
 code(r'''import cv2, hashlib, numpy as np, pandas as pd
+from physioload.data import assert_sample_coverage
 from physioload.static_selection import select_static_frames
 inventory = pd.read_csv(env.metadata_dir / env.processed_version / "dataset_inventory.csv")
 out_dir = env.interim_dir / "static_frames" / env.processed_version
@@ -241,6 +252,8 @@ for _, group in image_groups:
         selected_rows.append(payload)
 static_frames = pd.DataFrame(selected_rows)
 if static_frames.empty: raise RuntimeError("Hiç statik kare üretilemedi.")
+assert_sample_coverage(static_frames.to_dict("records"), minimum_subjects=5,
+                       minimum_samples=30, minimum_pose_labels=3)
 static_frames.to_csv(interim_version_dir / "static_frames.csv", index=False)
 print(static_frames.groupby(["dataset", "split", "selection_method"]).size())
 ''')],
@@ -363,7 +376,8 @@ for key, group in pred.groupby(keys, dropna=False):
         com=approximate_com_2d(segments)
         for axis,value in zip(("x","y"),com):
             rows.append({**base,"measurement":f"com_projection_{axis}","value":value,"unit":"pixel","projection_plane":"image_2d",
-                         "physically_computable":True,"reason":"Winter_2009_approximate_segment_coefficients"})
+                         "coefficient_source":"Winter (2009)","physically_computable":True,
+                         "reason":"approximate_anthropometric_com_projection"})
     rows.append({**base,"measurement":"external_moment","value":np.nan,"unit":"N.m","projection_plane":"image_2d",
                  "physically_computable":False,"reason":"metric_scale_and_external_load_not_verified"})
 measurements = pd.DataFrame(rows).sort_values(["backend","subject_id","trial_id","camera_id","measurement","sample_frame"])
@@ -544,7 +558,8 @@ report=write_html_report(report_dir/"physioload_a0_a4_report.html",title="Physio
       "N.m yalnız doğrulanmış ölçek ve eksiksiz dış yük tanımı varsa hesaplanabilir.",
       "Human3.6M erişim izni olmadığı için bu deney sürümünde kullanılmamıştır.",
       "MPI-INF-3DHP ve Fit3D lisans koşulları nedeniyle ham görüntüler rapora gömülmez."])
-(metric_dir/"a0_a4_test_summary.json").write_text(json.dumps(summaries,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+(metric_dir/"a0_a4_test_summary.json").write_text(
+    json.dumps({"summaries":summaries,"provenance":provenance},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 print("Rapor:",report)
 print(pd.DataFrame(summaries).T)
 ''')],

@@ -14,6 +14,16 @@ def validate_provenance(provenance: dict) -> None:
     missing = [key for key in REQUIRED_PROVENANCE if key not in provenance]
     if missing:
         raise ValueError(f"missing report provenance: {missing}")
+    empty = [
+        key for key in ("data_version", "model_version", "git_commit")
+        if not str(provenance[key]).strip() or provenance[key] == "(unknown)"
+    ]
+    if empty:
+        raise ValueError(f"empty report provenance: {empty}")
+    if not isinstance(provenance["thresholds"], dict):
+        raise ValueError("report thresholds provenance must be a dictionary")
+    if not isinstance(provenance["seed"], int):
+        raise ValueError("report seed provenance must be an integer")
 
 
 def write_html_report(

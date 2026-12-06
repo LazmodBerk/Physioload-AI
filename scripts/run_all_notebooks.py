@@ -49,3 +49,6 @@ for nb_path in sorted(NB_DIR.glob("*.ipynb")):
 
 print(f"\nSonuc: {success_count} notebook basariyla calistirildi, {failed_count} hata.")
 
+if failed_count:
+    raise SystemExit(1)
+

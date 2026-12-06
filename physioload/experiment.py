@@ -165,7 +165,7 @@ def start_run(
 ) -> ExperimentRun:
     """Deney klasörlerini açar ve tekrar çalıştırmada aynı koşuyu bulur."""
 
-    from physioload_env import git_commit
+    from physioload_env import require_git_commit
 
     identity = {
         "stage": stage,
@@ -207,7 +207,7 @@ def start_run(
         "thresholds": thresholds or {},
         "seed": int(seed),
         "split_hash": split_hash(env.splits_dir),
-        "git_commit": git_commit(env.root),
+        "git_commit": require_git_commit(env.root),
         "device": str(env.device),
         "context": env.context,
         "notes": notes,

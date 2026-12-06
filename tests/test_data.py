@@ -4,6 +4,7 @@ from physioload.data import (
     CANONICAL_DATASETS,
     SampleRecord,
     assert_no_group_leakage,
+    assert_sample_coverage,
     canonical_dataset_name,
     group_split,
 )
@@ -45,4 +46,14 @@ def test_dataset_aliases_are_canonical(alias: str, expected: str):
 def test_unknown_dataset_is_rejected():
     with pytest.raises(ValueError, match="unsupported dataset"):
         canonical_dataset_name("unknown")
+
+
+def test_project_plan_sample_coverage_is_enforced():
+    rows = [
+        {"subject_id": f"s{i % 5}", "pose_label": f"pose-{i % 3}"}
+        for i in range(30)
+    ]
+    assert_sample_coverage(rows)
+    with pytest.raises(ValueError, match="static-pose coverage"):
+        assert_sample_coverage([{**row, "pose_label": "unknown"} for row in rows])
 

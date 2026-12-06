@@ -7,7 +7,7 @@ import json
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Mapping
 
 import numpy as np
 
@@ -105,6 +105,36 @@ def assert_no_group_leakage(splits: dict[str, list[SampleRecord]]) -> None:
             overlap = groups[left] & groups[right]
             if overlap:
                 raise ValueError(f"subject leakage between {left} and {right}: {sorted(overlap)}")
+
+
+def assert_sample_coverage(
+    rows: Iterable[Mapping],
+    *,
+    minimum_subjects: int = 5,
+    minimum_samples: int = 30,
+    minimum_pose_labels: int = 3,
+) -> None:
+    """Envanter/statik adaylarının proje planındaki asgari kapsamını denetle."""
+
+    records = list(rows)
+    if len(records) < minimum_samples:
+        raise ValueError(f"insufficient sample coverage: {len(records)} < {minimum_samples}")
+    subjects = {str(row.get("subject_id", "")).strip() for row in records}
+    subjects.discard("")
+    if len(subjects) < minimum_subjects:
+        raise ValueError(
+            f"insufficient subject coverage: {len(subjects)} < {minimum_subjects}"
+        )
+    excluded = {"", "unknown", "unknown_pose", "none", "nan"}
+    poses = {
+        str(row.get("pose_label", "")).strip()
+        for row in records
+        if str(row.get("pose_label", "")).strip().lower() not in excluded
+    }
+    if len(poses) < minimum_pose_labels:
+        raise ValueError(
+            f"insufficient static-pose coverage: {len(poses)} < {minimum_pose_labels}"
+        )
 
 
 def write_manifest(path: Path, *, version: str, params: dict, records: list[SampleRecord]) -> dict:

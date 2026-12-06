@@ -54,7 +54,7 @@ def get_device() -> str:
 
 
 def mount_drive(mount_point: str = DRIVE_MOUNT_POINT) -> Path | None:
-    """Drive'ı Colab'da bağlar; etkileşim kurulamazsa geçici diske izin verir."""
+    """Drive'ı Colab'da bağlar; kalıcı depolama yoksa çalışmayı durdurur."""
 
     if not in_colab():
         return None
@@ -65,8 +65,12 @@ def mount_drive(mount_point: str = DRIVE_MOUNT_POINT) -> Path | None:
 
         drive.mount(mount_point)
     except Exception as error:  # pragma: no cover - only available in Colab
-        print("drive mount failed; outputs will not persist:", error)
-        return None
+        raise RuntimeError(
+            "Google Drive bağlanamadı; veri ve deney sonuçları geçici runtime "
+            "diskine yazılmayacak"
+        ) from error
+    if not os.path.ismount(mount_point):
+        raise RuntimeError(f"Google Drive bağlama noktası doğrulanamadı: {mount_point}")
     return Path(mount_point)
 
 
@@ -128,6 +132,10 @@ def fingerprint(params: dict[str, Any]) -> str:
 def git_commit(root: Path | None = None) -> str:
     """Geçerli kaynak commit'ini deney kaydı için döndürür."""
 
+    explicit = os.environ.get("PHYSIOLOAD_GIT_COMMIT", "").strip()
+    if explicit:
+        return explicit
+
     command = ["git"]
     if root is not None:
         command.extend(["-C", str(root)])
@@ -137,6 +145,18 @@ def git_commit(root: Path | None = None) -> str:
     except OSError:
         return "(unknown)"
     return result.stdout.strip() or "(unknown)"
+
+
+def require_git_commit(root: Path | None = None) -> str:
+    """Kaynak revizyonunu döndürür; paket kopyasında açık kimlik ister."""
+
+    revision = git_commit(root)
+    if revision == "(unknown)":
+        raise RuntimeError(
+            "Git commit kaydı gerekli; Git checkout kullanın veya "
+            "PHYSIOLOAD_GIT_COMMIT ayarlayın"
+        )
+    return revision
 
 
 def read_manifest(directory: Path) -> dict[str, Any] | None:
@@ -191,7 +211,7 @@ def write_manifest(
         "counts": counts or {},
         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         "created_by": user or "(unknown)",
-        "git_commit": git_commit(root),
+        "git_commit": require_git_commit(root),
     }
     path = directory / "manifest.json"
     if not path.exists():
@@ -335,11 +355,10 @@ def setup_environment(
         if mount_point is not None:
             drive_root = (mount_point / drive_project).expanduser().resolve()
             if not drive_root.exists():
-                print(
-                    f"warning: {drive_root} was not found; add the shared project "
-                    "folder to MyDrive. Using a newly created folder for this session."
+                raise FileNotFoundError(
+                    f"{drive_root} bulunamadı; paylaşılan proje klasörünü MyDrive'a "
+                    "kısayol olarak ekleyin"
                 )
-                drive_root.mkdir(parents=True, exist_ok=True)
 
     configured_artifacts = artifacts_root or os.environ.get("PHYSIOLOAD_ARTIFACTS_ROOT")
     if configured_artifacts:
