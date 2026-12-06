@@ -72,19 +72,22 @@ yerel hazırlama yalnız `PHYSIOLOAD_STAGE_AND_EXTRACT=1` ile başlar. Varsayıl
 yerel kök Colab'da `/content/physioload-data` dizinidir. Her TAR SHA-256 ile
 doğrulanmış yerel cache'e kopyalandıktan sonra güvenli biçimde yerelde çıkarılır;
 çıkarılmış veri ve yerel TAR cache'i runtime boyunca yeniden kullanılabilir.
-Gerçek lisans/erişim kaydı `PHYSIOLOAD_LICENSE_EVIDENCE` ile verilmelidir.
+Gerçek lisans/erişim kaydı `PHYSIOLOAD_LICENSE_EVIDENCE` ile veya bu proje
+sürümündeki `configs/dataset_access.v2.json` kaydıyla verilmelidir.
 
-`06` çalıştırılmadan önce ağır hata tanımı `PHYSIOLOAD_SEVERE_ERROR_DEG` ile,
-seçimin literatür/veri uygunluğu gerekçesi ise
-`PHYSIOLOAD_THRESHOLD_JUSTIFICATION` ile kaydedilir. Yapılandırmadaki 10°
-yalnız başlangıç protokol değeridir; doğrulanmış klinik standart değildir.
+`06` çalıştırılmadan önce ağır hata tanımı `PHYSIOLOAD_SEVERE_ERROR_DEG` ile
+kaydedilir. Gerekçe `PHYSIOLOAD_THRESHOLD_JUSTIFICATION` ile verilebilir; boşsa
+10° değeri test verisi görülmeden kaydedilen geçici mühendislik tanımı olarak
+açıkça etiketlenir. Bu değer doğrulanmış klinik standart sayılmaz. A2/A3/A4
+kabul eşikleri yalnız validation bölümünde seçilir.
 Kamera/ölçüm düzlemi uygunluğu tahmin edilmez: doğrulanmış kamera sapmalarını
 `{"Fit3D::cam_0": 0.0, "MPI-INF-3DHP::video_0": 12.5}` biçimindeki bir JSON
 dosyasında tutup yolunu `PHYSIOLOAD_CAMERA_VIEW_MAP` ile vermek zorunludur.
-Statik duruş kapsamı da yol adından tahmin edilmez: en az üç duruşu `image_id`
-veya `trial_id` anahtarlarıyla eşleyen JSON dosyası
-`PHYSIOLOAD_POSE_LABEL_MAP` ile verilmelidir. Statik aday çıktısı proje planındaki
-asgari 5 kişi, 30 görüntü ve 3 duruş kapsamını sağlamazsa akış durur.
+Statik duruş kapsamı yol adından tahmin edilmez. Manuel semantik etiketler
+`PHYSIOLOAD_POSE_LABEL_MAP` ile verilebilir; verilmezse 03 notebooku gerçek ortak
+landmark geometrisini pelvis merkezine ve gövde ölçeğine göre normalize edip üç
+adsız geometri grubuna ayırır. Statik aday çıktısı proje planındaki asgari
+5 kişi, 30 görüntü ve 3 duruş grubu kapsamını sağlamazsa akış durur.
 Kaynak paket Git checkout değilse nihai rapor için kaynak commit kimliği
 `PHYSIOLOAD_GIT_COMMIT` ile açıkça verilmelidir.
 
@@ -92,18 +95,26 @@ Notebooklar arası çıktılar CSV/JSON/joblib olarak kalıcı alana yazılır. 
 eşikleri validation'da dondurur; `08` test bölümünde eşik seçmez. Nihai rapor
 `outputs/reports/<version>/physioload_a0_a4_report.html` ve aynı adlı JSON yan dosyasıdır.
 
-Gerçek veri notebook zincirinden önce, `configs/camera_views.example.json` ve
-`configs/pose_labels.example.json` dosyalarını kopyalayıp doğrulanmış gerçek
-kimliklerle doldurun. Ardından gerekli ortam değişkenlerini ayarlayıp ön denetimi
-çalıştırın:
+Gerçek veri notebook zincirinden önce `configs/camera_views.example.json`
+dosyasını kopyalayıp doğrulanmış gerçek kamera kimlikleriyle doldurun.
+Manuel ve semantik duruş etiketleri varsa `configs/pose_labels.example.json`
+kullanılabilir; verilmezse 03 notebooku gerçek, normalize landmark geometrisinden
+üç adsız duruş grubu (`geometry_group_1..3`) üretir. Ardından gerekli ortam
+değişkenlerini ayarlayıp ön denetimi çalıştırın:
 
 ```bash
 python scripts/preflight_notebooks.py
 ```
 
-Ön denetim; Fit3D ve MPI-INF-3DHP arşivlerini, lisans kaydını, en az üç
-gerçek duruş etiketini, sayısal kamera sapmalarını ve Git commit bilgisini
-zorunlu tutar. Örnek/null değerler deney girdisi olarak kabul edilmez.
+Ön denetim; Fit3D ve MPI-INF-3DHP arşivlerini, lisans kaydını, sayısal kamera
+sapmalarını ve Git commit bilgisini zorunlu tutar. Manuel duruş haritası verilirse
+en az üç farklı etiket denetlenir. Örnek/null değerler deney girdisi olarak
+kabul edilmez.
+
+Bu proje sürümünde kullanıcı tarafından doğrulanan veri erişimi ve Drive'da
+gözlenen arşiv adı/boyutu `configs/dataset_access.v2.json` içinde kayıtlıdır.
+Bu kayıt resmî lisans belgesinin yerine geçmez ve ham veriyi yeniden dağıtma izni
+olarak yorumlanmaz.
 
 Tüm notebook'ları toplu çalıştıran `scripts/run_all_notebooks.py`, kaynak
 notebook'ları değiştirmez. Çalıştırılmış kopyaları Drive'da

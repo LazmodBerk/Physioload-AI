@@ -138,7 +138,10 @@ from physioload_env import write_manifest
 
 license_evidence = os.environ.get("PHYSIOLOAD_LICENSE_EVIDENCE", "").strip()
 if not license_evidence:
-    raise RuntimeError("PHYSIOLOAD_LICENSE_EVIDENCE lisans/erişim kayıt kimliğini içermelidir.")
+    access_record=code_root/"configs"/"dataset_access.v2.json"
+    if not access_record.is_file():
+        raise RuntimeError("PHYSIOLOAD_LICENSE_EVIDENCE veya configs/dataset_access.v2.json gereklidir.")
+    license_evidence=str(access_record)
 rows = []
 for dataset, root in raw_roots.items():
     rows.extend(build_media_inventory(dataset, root, license_evidence=license_evidence))
@@ -151,10 +154,11 @@ pose_map_path=os.environ.get("PHYSIOLOAD_POSE_LABEL_MAP","").strip()
 pose_map=json.loads(Path(pose_map_path).read_text(encoding="utf-8")) if pose_map_path else {}
 inventory["pose_label"]=[pose_map.get(image_id,pose_map.get(trial_id,pose_label))
                          for image_id,trial_id,pose_label in zip(inventory.image_id,inventory.trial_id,inventory.pose_label)]
-if inventory.pose_label.fillna("unknown").str.lower().isin({"","unknown","unknown_pose","none","nan"}).any():
-    raise RuntimeError(
-        "En az üç statik duruşu açıkça etiketlemek için PHYSIOLOAD_POSE_LABEL_MAP gereklidir; "
-        "JSON anahtarı image_id veya trial_id olabilir."
+unknown_pose=inventory.pose_label.fillna("unknown").str.lower().isin({"","unknown","unknown_pose","none","nan"})
+if unknown_pose.any():
+    print(
+        "BİLGİ: Semantik duruş etiketi eksik. 03 notebooku seçilmiş gerçek "
+        "kareleri normalize landmark geometrisinden üç adsız gruba ayıracaktır."
     )
 view_map_path=os.environ.get("PHYSIOLOAD_CAMERA_VIEW_MAP","").strip()
 view_map=json.loads(Path(view_map_path).read_text(encoding="utf-8")) if view_map_path else {}
@@ -253,7 +257,7 @@ for _, group in image_groups:
 static_frames = pd.DataFrame(selected_rows)
 if static_frames.empty: raise RuntimeError("Hiç statik kare üretilemedi.")
 assert_sample_coverage(static_frames.to_dict("records"), minimum_subjects=5,
-                       minimum_samples=30, minimum_pose_labels=3)
+                       minimum_samples=30, minimum_pose_labels=0)
 static_frames.to_csv(interim_version_dir / "static_frames.csv", index=False)
 print(static_frames.groupby(["dataset", "split", "selection_method"]).size())
 ''')],
@@ -317,6 +321,51 @@ for sample in frames.itertuples(index=False):
                          "observed": bool(reference_valid[i]), "inference_ms": 0.0, "error": "",
                          "projection_error_px": projection_error, "projection_convention": convention})
 predictions = pd.DataFrame(rows)
+from physioload.data import assert_sample_coverage
+from physioload.static_selection import normalized_posture_descriptor, cluster_posture_descriptors
+
+# Semantik etiketler yoksa dosya/deneme adından duruş tahmin edilmez. Her modelin
+# ortak landmarkları önce pelvis merkezine ve gövde ölçeğine göre normalize
+# edilir; aynı karenin model betimleri ortalanır ve gerçek geometri üç adsız
+# gruba ayrılır. Bu gruplar klinik veya semantik duruş etiketi değildir.
+unknown={"","unknown","unknown_pose","none","nan"}
+pose_text=frames.pose_label.fillna("unknown").astype(str).str.lower()
+if pose_text.isin(unknown).any():
+    descriptor_rows=[]
+    predicted=predictions[(predictions.backend != "reference") & (predictions.landmark != "__failure__")]
+    for (image_id,sample_frame,backend),group in predicted.groupby(["image_id","sample_frame","backend"]):
+        by_name=group.set_index("landmark")
+        xy=np.full((len(COMMON_LANDMARKS),2),np.nan); observed=np.zeros(len(COMMON_LANDMARKS),dtype=bool)
+        for index,name in enumerate(COMMON_LANDMARKS):
+            if name in by_name.index:
+                row=by_name.loc[name]
+                if isinstance(row,pd.DataFrame): row=row.iloc[0]
+                xy[index]=[row.x,row.y]; observed[index]=bool(row.observed)
+        try:
+            descriptor=normalized_posture_descriptor(xy,observed,COMMON_LANDMARKS)
+        except ValueError:
+            continue
+        descriptor_rows.append({"image_id":image_id,"sample_frame":sample_frame,"backend":backend,"descriptor":descriptor})
+    if not descriptor_rows:
+        raise RuntimeError("Otomatik duruş gruplaması için geçerli landmark geometrisi yok.")
+    descriptor_frame=pd.DataFrame(descriptor_rows)
+    aggregated=[]
+    for (image_id,sample_frame),group in descriptor_frame.groupby(["image_id","sample_frame"]):
+        aggregated.append({"image_id":image_id,"sample_frame":sample_frame,
+                           "descriptor":np.nanmean(np.vstack(group.descriptor),axis=0)})
+    geometry=pd.DataFrame(aggregated)
+    geometry["pose_group_index"]=cluster_posture_descriptors(np.vstack(geometry.descriptor),groups=3,seed=42)
+    geometry["pose_label"]=geometry.pose_group_index.map(lambda value:f"geometry_group_{value}")
+    group_map={(row.image_id,row.sample_frame):row.pose_label for row in geometry.itertuples()}
+    frames["pose_label"]=[group_map.get((row.image_id,row.selected_frame_index),row.pose_label)
+                          for row in frames.itertuples()]
+    predictions["pose_label"]=[group_map.get((row.image_id,row.sample_frame),"") for row in predictions.itertuples()]
+    geometry.drop(columns="descriptor").to_csv(metric_dir/"posture_geometry_groups.csv",index=False)
+    frames.to_csv(interim_version_dir/"static_frames.csv",index=False)
+else:
+    label_map={(row.image_id,row.selected_frame_index):row.pose_label for row in frames.itertuples()}
+    predictions["pose_label"]=[label_map.get((row.image_id,row.sample_frame),"") for row in predictions.itertuples()]
+assert_sample_coverage(frames.to_dict("records"),minimum_subjects=5,minimum_samples=30,minimum_pose_labels=3)
 predictions.to_csv(prediction_dir / "landmarks_common.csv", index=False)
 failures = predictions[predictions.landmark == "__failure__"]
 print("Tahmin satırı:", len(predictions), "başarısız örnek:", len(failures))
@@ -445,7 +494,11 @@ features["error_deg"]=(features.value-features.reference_value).abs()
 severe_error_deg=float(os.environ.get("PHYSIOLOAD_SEVERE_ERROR_DEG","10.0"))
 threshold_justification=os.environ.get("PHYSIOLOAD_THRESHOLD_JUSTIFICATION","").strip()
 if not threshold_justification:
-    raise RuntimeError("PHYSIOLOAD_THRESHOLD_JUSTIFICATION literatür/validation gerekçesini içermelidir.")
+    threshold_justification=(
+        f"{severe_error_deg:g} derece, test verisi görülmeden kaydedilen geçici "
+        "mühendislik ağır-hata tanımıdır; klinik veya doğrulanmış standart "
+        "değildir. A2/A3/A4 kabul eşikleri yalnız validation bölümünde seçilir."
+    )
 features["severe_error"]=(features.error_deg>severe_error_deg).astype(int)
 
 confidence=pred[pred.backend!="reference"].groupby(["image_id","sample_frame","backend"]).confidence.agg(["mean","min"]).reset_index()
@@ -487,6 +540,7 @@ for backend, group in features.groupby("backend"):
         validation_metrics[f"{backend}_{stage}"]=severe_error_metrics(val.severe_error,probability)
 joblib.dump({"models":models,"features":{"A3":cols_a3,"A4":cols_a4}},calibrator_dir/"quality_gate.joblib")
 (calibrator_dir/"thresholds.json").write_text(json.dumps({"selection_split":"validation","severe_error_deg":severe_error_deg,
+                                                                "severe_error_status":"provisional_pre_registered",
                                                                 "threshold_justification":threshold_justification,"thresholds":thresholds,
                                                                 "validation_metrics":validation_metrics},indent=2)+"\n",encoding="utf-8")
 features.to_csv(metric_dir/"quality_features.csv",index=False)

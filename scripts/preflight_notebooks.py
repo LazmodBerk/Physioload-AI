@@ -58,10 +58,16 @@ def main() -> None:
     if missing:
         raise FileNotFoundError(f"Aktif veri arşivleri eksik: {missing}")
 
-    _required_text("PHYSIOLOAD_LICENSE_EVIDENCE")
-    pose_labels = _load_mapping("PHYSIOLOAD_POSE_LABEL_MAP")
+    license_evidence = os.environ.get("PHYSIOLOAD_LICENSE_EVIDENCE", "").strip()
+    if not license_evidence:
+        access_record = ROOT / "configs" / "dataset_access.v2.json"
+        if not access_record.is_file():
+            raise RuntimeError("PHYSIOLOAD_LICENSE_EVIDENCE veya sürümlü erişim kaydı gerekli")
+        license_evidence = str(access_record)
+    pose_map_path = os.environ.get("PHYSIOLOAD_POSE_LABEL_MAP", "").strip()
+    pose_labels = _load_mapping("PHYSIOLOAD_POSE_LABEL_MAP") if pose_map_path else {}
     camera_views = _load_mapping("PHYSIOLOAD_CAMERA_VIEW_MAP")
-    if len({str(value) for value in pose_labels.values()}) < 3:
+    if pose_labels and len({str(value) for value in pose_labels.values()}) < 3:
         raise RuntimeError("En az üç doğrulanmış statik duruş etiketi gerekli")
     for key, value in camera_views.items():
         if not isinstance(value, (int, float)) or isinstance(value, bool):
@@ -72,7 +78,13 @@ def main() -> None:
     commit = _validate_git_commit()
     print("Notebook öncesi kontroller başarılı.")
     print("Aktif arşivler:", ", ".join(ACTIVE_ARCHIVES))
-    print("Duruş etiketleri:", len(pose_labels))
+    print("Erişim kaydı:", license_evidence)
+    print(
+        "Duruş kaynağı:",
+        f"{len(pose_labels)} doğrulanmış manuel etiket"
+        if pose_labels
+        else "03 notebookunda otomatik landmark-geometri gruplaması",
+    )
     print("Kamera kayıtları:", len(camera_views))
     print("Git commit:", commit)
 

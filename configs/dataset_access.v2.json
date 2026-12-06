@@ -1,0 +1,19 @@
+{
+  "record_version": "v2",
+  "confirmed_by": "Berk Can Sefer",
+  "confirmed_date": "2026-12-06",
+  "evidence_type": "user_attestation_and_drive_archive_presence",
+  "datasets": {
+    "Fit3D": {
+      "access_confirmed": true,
+      "archive": "fit3d.tar.gz",
+      "observed_size_bytes": 19806401788
+    },
+    "MPI-INF-3DHP": {
+      "access_confirmed": true,
+      "archive": "mpi_inf_3dhp.tar",
+      "observed_size_bytes": 16037800448
+    }
+  },
+  "limitation": "Bu kayıt kullanıcı beyanını ve Drive arşiv varlığını belgeler; veri seti lisans metninin veya kurumsal onayın yerine geçmez."
+}
