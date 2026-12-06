@@ -19,6 +19,10 @@ proje kodu                     GPU / geçici disk             data ve users/berk
 4. Google hesabıyla oturum açın ve gerekiyorsa GPU runtime seçin.
 5. İlk hücreyi çalıştırın; Drive bağlama isteğini onaylayın.
 
+İlk hücre Colab'da eksikse `mediapipe`, `rtmlib` ve `onnxruntime`
+bağımlılıklarını sabitlenmiş sürümleriyle otomatik kurar. Kurulu paketler sonraki
+çalıştırmalarda yeniden indirilmez.
+
 İlk hücre, varsayılan olarak
 `https://github.com/LazmodBerk/Physioload-AI.git` deposunun `develop` dalını
 `/content/physioload-ai` altına sığ klonlar. Checkout zaten varsa

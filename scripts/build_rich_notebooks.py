@@ -19,7 +19,7 @@ def code(text: str) -> dict:
 
 
 BOOTSTRAP = r'''# Ortak ortam kurulumu: kod runtime'da, veri ve çıktılar kalıcı Drive alanında.
-import os, subprocess, sys
+import importlib, importlib.util, os, subprocess, sys
 from pathlib import Path
 
 if "google.colab" in sys.modules:
@@ -88,6 +88,33 @@ if code_root is None:
 if str(code_root) not in sys.path:
     sys.path.insert(0, str(code_root))
 
+if "google.colab" in sys.modules:
+    colab_packages = {
+        "mediapipe": "mediapipe==0.10.35",
+        "rtmlib": "rtmlib==0.0.16",
+        "onnxruntime": "onnxruntime==1.32.0",
+    }
+    missing_packages = [
+        package
+        for import_name, package in colab_packages.items()
+        if importlib.util.find_spec(import_name) is None
+    ]
+    if missing_packages:
+        print("Colab poz bağımlılıkları kuruluyor:", ", ".join(missing_packages))
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "--quiet",
+                "--disable-pip-version-check",
+                *missing_packages,
+            ],
+            check=True,
+        )
+        importlib.invalidate_caches()
+
 from physioload.data_archives import discover_dataset_archives
 from physioload_env import setup_environment
 cache_root = Path(os.environ.get(
@@ -140,7 +167,10 @@ checks["processed_version"] = env.processed_version
 print(checks)
 missing = [name for name in required if not checks[name]]
 if missing:
-    raise RuntimeError(f"Eksik bağımlılıklar: {missing}")
+    raise RuntimeError(
+        f"Otomatik kurulumdan sonra eksik bağımlılıklar: {missing}. "
+        "Kurulum çıktısını kontrol edip runtime'ı yeniden başlatın."
+    )
 
 archives = discover_dataset_archives(archive_root)
 for spec in ARCHIVE_SPECS:

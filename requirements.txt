@@ -17,8 +17,8 @@ pytest>=8,<10
 
 # Poz kestirimi
 mediapipe==0.10.35
-rtmlib>=0.0.13,<1
-onnxruntime>=1.18,<2
+rtmlib==0.0.16
+onnxruntime==1.32.0
 
 # Eğitim / GPU
 torch>=2.2,<3
