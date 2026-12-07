@@ -136,7 +136,7 @@ class ExperimentRun:
             "written_at": _utc_now(),
         }
         _atomic_json(self.metrics_path, payload)
-        self.config["metrics_file"] = str(self.metrics_path.relative_to(self.env.artifacts_root))
+        self.config["metrics_file"] = str(self.metrics_path.relative_to(self.env.version_root))
         self.save_config()
         return self.metrics_path
 
@@ -176,7 +176,7 @@ def start_run(
         "seed": int(seed),
     }
     run_id = make_run_id(stage, identity=identity)
-    relative = Path(_slug(stage)) / env.processed_version / run_id
+    relative = Path(_slug(stage)) / run_id
     dirs = {
         "checkpoints": env.checkpoints_dir / relative,
         "metrics": env.metrics_dir / relative,
@@ -212,7 +212,7 @@ def start_run(
         "context": env.context,
         "notes": notes,
         "paths": {
-            name: str(path.relative_to(env.artifacts_root)) for name, path in dirs.items()
+            name: str(path.relative_to(env.version_root)) for name, path in dirs.items()
         },
     })
     run = ExperimentRun(run_id, env, stage, dirs, config)
@@ -232,7 +232,7 @@ def list_runs(env: "Environment", *, stage: str | None = None) -> list[Experimen
         config = json.loads(config_path.read_text(encoding="utf-8"))
         run_stage = config["stage"]
         run_id = config["run_id"]
-        relative = Path(_slug(run_stage)) / config["data_version"] / run_id
+        relative = Path(_slug(run_stage)) / run_id
         dirs = {
             "checkpoints": env.checkpoints_dir / relative,
             "metrics": env.metrics_dir / relative,

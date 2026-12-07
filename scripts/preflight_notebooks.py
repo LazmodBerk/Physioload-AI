@@ -1,4 +1,4 @@
-"""Validate the external inputs for the v2_split844_research_audit static research notebooks."""
+"""Validate the external inputs for the v1 static research notebooks."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from physioload_env import DEFAULT_VERSION
+from physioload_env import DEFAULT_VERSION, validate_processed_version
 from physioload.dataset_sources import ARCHIVE_SPECS
 
 
@@ -104,9 +104,8 @@ def main() -> None:
     import yaml
     config = yaml.safe_load((ROOT / "configs/default.yaml").read_text(encoding="utf-8"))
     version = os.environ.get("PHYSIOLOAD_PROCESSED_VERSION", DEFAULT_VERSION)
-    if not version or version in {".", ".."} or "/" in version or "\\" in version:
-        raise ValueError("İşlenmiş veri sürümü basit dizin adı olmalı")
-    if version in {"v2_split844", "v5_static_research", "v4"}:
+    validate_processed_version(version)
+    if version in {"v2_split844_research_audit", "v2_split844", "v5_static_research", "v4"}:
         raise ValueError("Bu protokol için yeni işlenmiş veri sürümü gerekli; ham v2 korunur")
     access = json.loads((ROOT / "configs/dataset_access.v2.json").read_text(encoding="utf-8"))
     for spec in ARCHIVE_SPECS:

@@ -1,4 +1,4 @@
-# v2_split844_research_audit: notebook 06/07/08 protocol reference; not a runtime override.
+# v1: notebook 06/07/08 protocol reference; not a runtime override.
 experiment:
   seed: 42
   severe_error_threshold_deg: 10.0

@@ -8,7 +8,7 @@ VS Code'da `google.colab` uzantısı kullanılacaktır.
 ```text
 Yerel VS Code                  Colab runtime                 Google Drive
 notebooks/*.ipynb  -------->  /content/physioload-ai  <---- PhysioLoad_AI_Project
-proje kodu                     GPU / geçici disk             data ve users/berk-can
+proje kodu                     GPU / geçici disk             data/v1
 ```
 
 ## İlk bağlantı
@@ -42,9 +42,7 @@ açık hata ile durur.
 
 ## Günlük kullanım
 
-Notebook'ları numara sırasıyla çalıştırın. Veri ve ayrımlar ortak klasörde,
-checkpoint ve çıktılar `users/berk-can/` altında saklanır. Runtime kopsa bile
-Drive çıktıları kalır.
+Notebook'ları numara sırasıyla çalıştırın. Veri, ayrımlar, checkpoint, inceleme görselleri ve çıktılar `data/v1/` altında saklanır. Runtime kopsa bile Drive çıktıları kalır. Yeni sürüm önceki dizinleri silmez. 02 ve diğer uzun döngülerde ilerleme/ETA gösterilir.
 
 `01` notebooku varsayılan olarak paylaşılan Drive klasörü
 `1_Gps_is5N1IlNrHQI0mx3fGi0o5tKhTh` içindeki lisanslı arşivlere Colab hesabıyla

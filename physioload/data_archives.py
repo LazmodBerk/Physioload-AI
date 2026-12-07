@@ -13,6 +13,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from tqdm.auto import tqdm
+
 from physioload.data import RAW_DATASET_DIRECTORIES
 
 ARCHIVE_SUFFIXES = (".tar", ".tar.gz", ".tgz")
@@ -30,9 +32,10 @@ class StagedDataset:
 
 def sha256_file(path: Path, *, chunk_size: int = 1024 * 1024) -> str:
     digest = hashlib.sha256()
-    with path.open("rb") as stream:
+    with path.open("rb") as stream, tqdm(total=path.stat().st_size, desc=f"SHA-256 | {path.name}", unit="B", unit_scale=True, unit_divisor=1024, mininterval=1.0) as bar:
         for chunk in iter(lambda: stream.read(chunk_size), b""):
             digest.update(chunk)
+            bar.update(len(chunk))
     return digest.hexdigest()
 
 
@@ -74,8 +77,9 @@ def _expected_sha256(archive: Path) -> str | None:
 
 
 def _validate_members(source: tarfile.TarFile) -> list[tarfile.TarInfo]:
-    members = source.getmembers()
-    for member in members:
+    members = []
+    for member in tqdm(iter(source), desc="TAR güvenlik taraması", unit="üye", mininterval=1.0):
+        members.append(member)
         path = PurePosixPath(member.name)
         if path.is_absolute() or ".." in path.parts or "\\" in member.name:
             raise ValueError(f"unsafe archive path: {member.name!r}")
@@ -136,7 +140,11 @@ def stage_dataset_archive(
                 check=True,
             )
         else:
-            shutil.copy2(archive, temporary_copy)
+            with archive.open("rb") as source, temporary_copy.open("wb") as target, tqdm(total=source_stat.st_size, desc=f"Kopyala | {archive.name}", unit="B", unit_scale=True, unit_divisor=1024, mininterval=1.0) as bar:
+                for chunk in iter(lambda: source.read(8 * 1024 * 1024), b""):
+                    target.write(chunk)
+                    bar.update(len(chunk))
+            shutil.copystat(archive, temporary_copy)
         if temporary_copy.stat().st_size != source_stat.st_size:
             raise OSError(f"yerel arşiv kopyası eksik: {archive.name}")
         os.replace(temporary_copy, local_archive)
@@ -168,7 +176,7 @@ def stage_dataset_archive(
                 if "filter" in inspect.signature(source.extractall).parameters
                 else {}
             )
-            source.extractall(temporary_directory, members=members, **filter_arguments)
+            source.extractall(temporary_directory, members=tqdm(members, desc=f"Çıkar | {dataset}", unit="üye", mininterval=1.0), **filter_arguments)
         manifest = {
             "dataset": dataset,
             "archive_name": archive.name,

@@ -16,9 +16,9 @@ FaceQR ile aynı çalışma ilkeleri korunur:
 - Lisanslı TAR arşivleri, checkpoint'ler ve deney çıktıları Google Drive'da
   kalıcıdır. Çalışma sırasında TAR önce yerel runtime diskine kopyalanır ve ham
   veri yerelde çıkarılır; poz/ölçüm işlemleri Drive mount üzerinden yapılmaz.
-- İşlenmiş veri `data/processed/<sürüm>` ve ayrımlar
-  `data/splits/<sürüm>` altında manifest ile sürümlenir.
-- Colab çıktıları `users/berk-can/` altında kişiye özel tutulur.
+- İşlenmiş veri, ayrımlar, checkpoint, metrik, şekil ve raporların tamamı
+  Drive proje kökünde `data/<sürüm>/` altında manifest ile sürümlenir (varsayılan `data/v1`).
+- Uzun işlemler tqdm ile tamamlanan birim sayısı, hız ve tahmini kalan süreyi gösterir.
 - Colab'da Drive bağlanamazsa çalışma durur; veri veya sonuçlar geçici runtime
   diskine sessizce yazılmaz.
 - Notebook'lar yerel Jupyter, VS Code yerel kernel, VS Code Colab ve tarayıcı
@@ -37,12 +37,14 @@ configs/                       deney ve Quality Gate ayarları
 data/
   archives/{fit3d.tar.gz,mpi_inf_3dhp.tar}  Drive'daki lisanslı arşivler
   raw/{fit3d,mpi_inf_3dhp,other}  aktif lisanslı ham veri; Git'e girmez
-  metadata/<version>/          kişi/deneme/kamera/referans envanteri
-  interim/static_frames/       aday sabit kareler
-  processed/<version>/         ortak biçime dönüştürülmüş veri
-  splits/<version>/            kişi/deneme ayrımları
-models/checkpoints/            yerel checkpoint'ler
-outputs/{predictions,metrics,figures,reports,logs}
+  v1/
+    metadata/                 kişi/deneme/kamera/referans envanteri
+    interim/                  statik adaylar, referanslar, poz checkpoint
+    processed/                işlenmiş veri
+    splits/                   kişi/deneme ayrımları
+    models/{checkpoints,calibrators}/
+    outputs/{predictions,metrics,figures,reports,logs}/
+    reference_review/         özel RGB ve örtüşme inceleme görselleri
 notebooks/                     deney akışı
 scripts/                       kurulum, doğrulama ve Drive paketi
 tests/                         geometrik ve kalite kapısı testleri
@@ -73,7 +75,7 @@ biçimde `/content/physioload-data/data/raw/v2` altında açılır ve sonraki
 notebooklar yalnız bu yerel açılmış veriyi kullanır. Colab'da başarılı çıkarma
 sonrasında geçici TAR'lar varsayılan olarak silinir; çıkarılmış veri runtime
 boyunca yeniden kullanılır.
-Ham arşiv sürümü `v2`, işlenmiş veri sürümü `v2_split844_research_audit`'tür.
+Ham arşiv sürümü `v2`, işlenmiş veri sürümü `v1`'tür.
 02, veri seti/split başına en fazla 150 medya işi ve iş başına en fazla
 16 statik aralık temsilcisi seçer. Bu üst sınırlar hedeflerin karşılandığı
 anlamına gelmez. 03, poz sonuçlarını varsayılan 10 işlik checkpoint gruplarında kaydeder.
@@ -86,7 +88,7 @@ kilitli eşik kararını değerlendirir. A0–A3 mevcut özelliklerin ortalamas�
 kullanır; eksik görünürlük puanı uydurulmaz. 05, 0.001/0.002/0.004 görüntü
 köşegeni oranlarında x/y ve ± bozunum uygular; Monte Carlo ana deney değildir.
 Zamansal medyan yalnız `PHYSIOLOAD_RUN_TEMPORAL_AUX=1` ile ayrı alt deneydir.
-Logistic regression eski yardımcı deney desteği olarak kalır, v2_split844_research_audit ana risk
+Logistic regression eski yardımcı deney desteği olarak kalır, v1 ana risk
 skorunun yerine geçmez.
 
 30 görüntü/5 kişi/3 duruş tasarım ön denemesi; 150 eşlenmiş görüntü/5 kişi
@@ -130,7 +132,7 @@ Notebook üretici artık kanonik notebookları doğrular; eski hücreleri
 yeniden yazmaz. Temiz bir kopya için
 `python scripts/build_rich_notebooks.py --output-dir /tmp/physioload-notebooks`.
 Ön denetimin geçmesi nihai veri doğrulaması değildir. Rapor
-`outputs/reports/<version>/physioload_a0_a4_report.html` ve
+`data/v1/outputs/reports/physioload_a0_a4_report.html` ve
 `experiment_provenance.json`, G1–G10 CSV dosyalarını içerir.
 
 Bu proje sürümünde kullanıcı tarafından doğrulanan veri erişimi ve Drive'da
@@ -140,11 +142,11 @@ olarak yorumlanmaz.
 
 Tüm notebook'ları toplu çalıştıran `scripts/run_all_notebooks.py`, kaynak
 notebook'ları değiştirmez. Çalıştırılmış kopyaları Drive'da
-`users/<kullanici>/outputs/logs/executed_notebooks/<veri-surumu>/` altına yazar.
+`data/<veri-surumu>/outputs/logs/executed_notebooks/` altına yazar.
 
 ## Deney kaydı
 
-Aşağıdaki bağımsız yardımcı örnek, ana v2_split844_research_audit notebook akışının parçası değildir; örnek metrik gerçek deney sonucu değildir.
+Aşağıdaki bağımsız yardımcı örnek, ana v1 notebook akışının parçası değildir; örnek metrik gerçek deney sonucu değildir.
 
 ```python
 from physioload.experiment import start_run
@@ -211,3 +213,7 @@ Ayrıntılı metadata ve protokol incelemesi: [Araştırma uyum kılavuzu](docs/
   belirlenecek; yapılandırmadaki başlangıç değerleri bilimsel standart olarak
   sunulmayacaktır.
 
+
+## İlerleme ve yeni çıktı sürümü
+
+02, train/validation ve test medya işlerini ayrı gösterir; 03 kayıtlı checkpoint sayısından devam eder. 01 arşiv kopyası/özeti/güvenli çıkarma ve medya denetimini, 04–08 ölçüm/bozunum/karar/rapor aşamalarını gösterir. ETA geçmiş hızdan tahmindir; arşiv güvenlik taramasında toplam bilinmediğinde yalnız iş sayısı görünür. 02 için ilerleme çubuğu checkpoint değildir. Yeni data/v1 dizini eski sürümden otomatik kopyalanmaz; 00–08'i ilk kez sırayla çalıştırın. Ham v2 cache uygunsa yeniden kullanılır. `.env.example` şablondur; aktif kernel ortamında PHYSIOLOAD_PROCESSED_VERSION=v1 olduğundan emin olun.

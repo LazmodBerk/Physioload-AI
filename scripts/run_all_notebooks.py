@@ -4,6 +4,7 @@ import sys
 import asyncio
 from pathlib import Path
 import nbformat
+from tqdm.auto import tqdm
 from nbconvert.preprocessors import ExecutePreprocessor
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -15,7 +16,7 @@ if sys.platform == "win32":
 ROOT = Path(__file__).resolve().parents[1]
 NB_DIR = ROOT / "notebooks"
 ENV = setup_environment(root=ROOT)
-OUTPUT_DIR = ENV.logs_dir / "executed_notebooks" / ENV.processed_version
+OUTPUT_DIR = ENV.logs_dir / "executed_notebooks"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 TIMEOUTS = {
@@ -33,7 +34,7 @@ TIMEOUTS = {
 success_count = 0
 failed_count = 0
 
-for name in TIMEOUTS:
+for name in tqdm(TIMEOUTS, desc="Notebook zinciri", unit="notebook"):
     nb_path = NB_DIR / name
     print(f"Calistiriliyor: {nb_path.name} ...")
     try:

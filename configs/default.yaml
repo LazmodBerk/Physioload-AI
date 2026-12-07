@@ -1,8 +1,8 @@
-# Reference settings for the v2_split844_research_audit notebooks. JSON overrides are read by 02 and 06.
+# Reference settings for the v1 notebooks. JSON overrides are read by 02 and 06.
 project:
   name: PhysioLoad AI
   seed: 42
-  processed_version: v2_split844_research_audit
+  processed_version: v1
 data:
   datasets: [fit3d, mpi_inf_3dhp]
   unavailable_datasets: [human36m]

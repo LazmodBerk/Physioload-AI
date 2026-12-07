@@ -19,13 +19,20 @@ from typing import Any
 
 
 DEFAULT_DRIVE_PROJECT = "MyDrive/PhysioLoad_AI_Project"
-# Match the research notebook protocol; raw archives remain v2.
-DEFAULT_VERSION = "v2_split844_research_audit"
+# Versioned experiment results live in data/<version>; raw archives remain v2.
+DEFAULT_VERSION = "v1"
 DRIVE_MOUNT_POINT = "/content/drive"
 MANIFEST_FILENAME = "manifest.json"
+RESERVED_DATA_DIRS = {"archives", "raw", "metadata", "interim", "processed", "splits", "local-runtime"}
 KNOWN_USERS = {
     "berk-can": {"berk can", "berk can sefer", "berkcan", "brcnsfr6104@gmail.com"},
 }
+
+
+def validate_processed_version(version: str) -> str:
+    if not version or version in {".", ".."} or any(c in version for c in "/\\") or version.lower() in RESERVED_DATA_DIRS:
+        raise ValueError("processed version must be a simple non-reserved directory name")
+    return version
 
 
 def in_colab() -> bool:
@@ -241,32 +248,37 @@ class Environment:
         return root / "data" / "raw"
 
     @property
+    def version_root(self) -> Path:
+        """Persistent root for a complete versioned research run."""
+        return self.data_root / "data" / self.processed_version
+
+    @property
     def metadata_dir(self) -> Path:
-        return self.data_root / "data" / "metadata"
+        return self.version_root / "metadata"
 
     @property
     def interim_dir(self) -> Path:
-        return self.data_root / "data" / "interim"
+        return self.version_root / "interim"
 
     @property
     def processed_dir(self) -> Path:
-        return self.data_root / "data" / "processed" / self.processed_version
+        return self.version_root / "processed"
 
     @property
     def splits_dir(self) -> Path:
-        return self.data_root / "data" / "splits" / self.processed_version
+        return self.version_root / "splits"
 
     @property
     def checkpoints_dir(self) -> Path:
-        return self.user_root / "models" / "checkpoints"
+        return self.version_root / "models" / "checkpoints"
 
     @property
     def calibrators_dir(self) -> Path:
-        return self.user_root / "models" / "calibrators"
+        return self.version_root / "models" / "calibrators"
 
     @property
     def outputs_dir(self) -> Path:
-        return self.user_root / "outputs"
+        return self.version_root / "outputs"
 
     @property
     def predictions_dir(self) -> Path:
@@ -294,8 +306,7 @@ class Environment:
         return updated
 
     def with_version(self, version: str) -> "Environment":
-        if not version or any(char in version for char in "/\\"):
-            raise ValueError("processed version must be a simple directory name")
+        validate_processed_version(version)
         updated = replace(self, processed_version=version)
         updated.ensure_directories()
         return updated
@@ -330,6 +341,7 @@ class Environment:
                 f"code root     : {self.root}",
                 f"artifacts root: {self.artifacts_root}",
                 f"data root     : {self.data_root}",
+                f"version root  : {self.version_root}",
                 f"raw data root : {self.raw_data_root or self.data_root}",
                 f"user root     : {self.user_root}",
             ]
@@ -370,8 +382,7 @@ def setup_environment(
     configured_raw = raw_data_root or os.environ.get("PHYSIOLOAD_RAW_DATA_ROOT")
     raw_path = Path(configured_raw).expanduser().resolve() if configured_raw else None
     version = processed_version or os.environ.get("PHYSIOLOAD_PROCESSED_VERSION", DEFAULT_VERSION)
-    if not version or version in {".", ".."} or any(character in version for character in "/\\"):
-        raise ValueError("processed version must be a simple directory name")
+    validate_processed_version(version)
     if per_user_dirs is None:
         per_user_dirs = artifact_path != project_root
     context = "colab (vscode)" if in_colab() and in_vscode() else "colab" if in_colab() else "vscode local" if in_vscode() else "local"
@@ -406,8 +417,9 @@ def selected_user(selector, env: Environment) -> str:
 
 
 def version_selector(env: Environment):
-    versions_root = env.data_root / "data" / "processed"
-    versions = sorted(path.name for path in versions_root.iterdir() if path.is_dir())
+    versions_root = env.data_root / "data"
+    versions = sorted(path.name for path in versions_root.iterdir()
+                      if path.is_dir() and (path / "processed").is_dir() and path.name.lower() not in RESERVED_DATA_DIRS)
     if env.processed_version not in versions:
         versions.append(env.processed_version)
     try:

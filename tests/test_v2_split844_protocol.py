@@ -19,7 +19,7 @@ def load_script(name):
 
 def test_notebooks_and_default_version_agree():
     config = yaml.safe_load((ROOT / "configs/default.yaml").read_text())
-    assert config["project"]["processed_version"] == DEFAULT_VERSION == "v2_split844_research_audit"
+    assert config["project"]["processed_version"] == DEFAULT_VERSION == "v1"
     assert config["data"]["datasets"] == ["fit3d", "mpi_inf_3dhp"]
     script = load_script("build_rich_notebooks")
     script.build_and_save()
@@ -46,3 +46,35 @@ def test_verified_metadata_requires_evidence():
         script.validate_poses({"image::0": {"label": "geometry_group_1", "verified": True, "evidence": "review-log"}})
     with pytest.raises(ValueError):
         script.validate_poses({"image::0": {"label": "standing", "verified": True}})
+
+
+def test_v1_layout_keeps_raw_separate_and_results_in_one_root(tmp_path, monkeypatch):
+    from physioload_env import setup_environment, validate_processed_version
+    monkeypatch.delenv("PHYSIOLOAD_PROCESSED_VERSION", raising=False)
+    drive = tmp_path / "drive"
+    cache = tmp_path / "cache"
+    env = setup_environment(root=tmp_path, data_root=drive, artifacts_root=drive,
+                            raw_data_root=cache, user="berk-can")
+    assert env.version_root == drive / "data" / "v1"
+    assert env.raw_dir == cache / "data" / "raw"
+    for directory in (env.metadata_dir, env.interim_dir, env.processed_dir, env.splits_dir,
+                      env.checkpoints_dir, env.calibrators_dir, env.predictions_dir,
+                      env.metrics_dir, env.figures_dir, env.reports_dir, env.logs_dir):
+        assert directory.is_relative_to(env.version_root)
+        assert directory.is_dir()
+    assert env.with_version("v2_next").version_root == drive / "data" / "v2_next"
+    for name in ("raw", "archives", "metadata", "..", "a/b", "a\\b"):
+        with pytest.raises(ValueError):
+            validate_processed_version(name)
+
+
+def test_every_notebook_has_progress_and_v1_bootstrap():
+    import json
+    script = load_script("build_rich_notebooks")
+    for name in script.NOTEBOOKS:
+        nb = json.loads((ROOT / "notebooks" / f"{name}.ipynb").read_text())
+        code = "\n".join("".join(cell["source"]) for cell in nb["cells"] if cell["cell_type"] == "code")
+        assert "from tqdm.auto import tqdm" in code
+        assert "tqdm(" in code
+        assert 'PHYSIOLOAD_PROCESSED_VERSION", "v1"' in code
+        assert 'env.version_root' in code
