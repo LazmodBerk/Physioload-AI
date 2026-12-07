@@ -75,3 +75,6 @@ outputs/**
 *.pkl
 *.joblib
 
+
+# User-specific experiment artifacts and private reference review
+users/**

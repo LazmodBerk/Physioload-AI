@@ -13,7 +13,7 @@ data/raw/mpi_inf_3dhp/
 data/archives/fit3d.tar.gz
 data/archives/mpi_inf_3dhp.tar
 data/raw/other/
-data/v1/metadata/dataset_inventory.csv
+data/metadata/v1/dataset_inventory.csv
 ```
 
 MPI-INF-3DHP verisi yalnızca [resmî proje sayfasındaki](https://vcai.mpi-inf.mpg.de/3dhp-dataset/)

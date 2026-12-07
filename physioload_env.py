@@ -19,7 +19,7 @@ from typing import Any
 
 
 DEFAULT_DRIVE_PROJECT = "MyDrive/PhysioLoad_AI_Project"
-# All persistent results share the data/v1 root.
+# Shared data and user artifacts are versioned below each existing category.
 DEFAULT_VERSION = "v1"
 DRIVE_MOUNT_POINT = "/content/drive"
 MANIFEST_FILENAME = "manifest.json"
@@ -192,7 +192,7 @@ def check_manifest(directory: Path, params: dict[str, Any]) -> tuple[str, str]:
     return (
         "mismatch",
         "parameters differ:\n" + "\n".join(differences)
-        + "\nuse a new experiment identity under v1 instead of overwriting it",
+        + "\nuse a new experiment identity within the versioned category instead of overwriting it",
     )
 
 
@@ -249,60 +249,60 @@ class Environment:
 
     @property
     def version_root(self) -> Path:
-        """Persistent data/v1 root; experimental IDs separate changed inputs."""
-        return self.data_root / "data" / self.processed_version
+        """Shared data category root; the version is appended by each category."""
+        return self.data_root / "data"
 
     @property
     def metadata_dir(self) -> Path:
-        return self.version_root / "metadata"
+        return self.version_root / "metadata" / self.processed_version
 
     @property
     def interim_dir(self) -> Path:
-        return self.version_root / "interim"
+        return self.version_root / "interim" / self.processed_version
 
     @property
     def processed_dir(self) -> Path:
-        return self.version_root / "processed"
+        return self.version_root / "processed" / self.processed_version
 
     @property
     def splits_dir(self) -> Path:
-        return self.version_root / "splits"
+        return self.version_root / "splits" / self.processed_version
 
     @property
     def checkpoints_dir(self) -> Path:
-        return self.version_root / "models" / "checkpoints"
+        return self.user_root / "models" / "checkpoints" / self.processed_version
 
     @property
     def calibrators_dir(self) -> Path:
-        return self.version_root / "models" / "calibrators"
+        return self.user_root / "models" / "calibrators" / self.processed_version
 
     @property
     def outputs_dir(self) -> Path:
-        return self.version_root / "outputs"
+        return self.user_root / "outputs"
 
     @property
     def predictions_dir(self) -> Path:
-        return self.outputs_dir / "predictions"
+        return self.outputs_dir / "predictions" / self.processed_version
 
     @property
     def metrics_dir(self) -> Path:
-        return self.outputs_dir / "metrics"
+        return self.outputs_dir / "metrics" / self.processed_version
 
     @property
     def figures_dir(self) -> Path:
-        return self.outputs_dir / "figures"
+        return self.outputs_dir / "figures" / self.processed_version
 
     @property
     def reports_dir(self) -> Path:
-        return self.outputs_dir / "reports"
+        return self.outputs_dir / "reports" / self.processed_version
 
     @property
     def logs_dir(self) -> Path:
-        return self.outputs_dir / "logs"
+        return self.outputs_dir / "logs" / self.processed_version
 
     @property
     def reference_review_dir(self) -> Path:
-        return self.version_root / "reference_review"
+        return self.figures_dir / "reference_review"
 
     def with_user(self, user: str) -> "Environment":
         updated = replace(self, user=resolve_user(user, self.root))
@@ -350,8 +350,16 @@ class Environment:
                 f"data version : {self.processed_version}",
                 f"raw data root : {self.raw_data_root or self.data_root}",
                 f"user root     : {self.user_root}",
-                f"models root   : {self.version_root / 'models'}",
+                f"models root   : {self.user_root / 'models'}",
                 f"outputs root  : {self.outputs_dir}",
+                f"metadata      : {self.metadata_dir}",
+                f"interim       : {self.interim_dir}",
+                f"processed     : {self.processed_dir}",
+                f"splits        : {self.splits_dir}",
+                f"checkpoints   : {self.checkpoints_dir}",
+                f"calibrators   : {self.calibrators_dir}",
+                f"metrics       : {self.metrics_dir}",
+                f"review        : {self.reference_review_dir}",
             ]
         )
 
@@ -425,7 +433,7 @@ def selected_user(selector, env: Environment) -> str:
 
 
 def version_selector(env: Environment):
-    versions_root = env.data_root / "data"
+    versions_root = env.data_root / "data" / "processed"
     versions = sorted(path.name for path in versions_root.iterdir()
                       if path.is_dir() and path.name.lower() not in RESERVED_DATA_DIRS)
     if env.processed_version not in versions:

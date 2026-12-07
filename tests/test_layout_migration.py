@@ -4,11 +4,11 @@ from physioload.layout_migration import migrate_layout
 
 
 def test_layout_migration_is_dry_run_then_non_destructive(tmp_path: Path):
-    source = tmp_path / "data" / "interim" / "v1" / "static_frames.csv"
+    source = tmp_path / "data" / "v1" / "interim" / "static_frames.csv"
     source.parent.mkdir(parents=True)
     source.write_text("image_id\nexample\n", encoding="utf-8")
     dry = migrate_layout(tmp_path)
-    destination = tmp_path / "data" / "v1" / "interim" / "static_frames.csv"
+    destination = tmp_path / "data" / "interim" / "v1" / "static_frames.csv"
     assert [record.status for record in dry] == ["would_copy"]
     assert not destination.exists()
     applied = migrate_layout(tmp_path, apply=True)
@@ -20,7 +20,7 @@ def test_layout_migration_is_dry_run_then_non_destructive(tmp_path: Path):
 
 def test_layout_migration_never_overwrites_conflict(tmp_path: Path):
     source = tmp_path / "users" / "berk-can" / "outputs" / "v1" / "metrics" / "result.csv"
-    destination = tmp_path / "data" / "v1" / "outputs" / "metrics" / "result.csv"
+    destination = tmp_path / "users" / "berk-can" / "outputs" / "metrics" / "v1" / "result.csv"
     source.parent.mkdir(parents=True)
     destination.parent.mkdir(parents=True)
     source.write_text("old", encoding="utf-8")
@@ -28,3 +28,14 @@ def test_layout_migration_never_overwrites_conflict(tmp_path: Path):
     records = migrate_layout(tmp_path, apply=True)
     assert [record.status for record in records] == ["conflict"]
     assert destination.read_text(encoding="utf-8") == "new"
+
+
+def test_migrate_review_into_existing_figures_category(tmp_path):
+    old = tmp_path / "data" / "v1" / "reference_review" / "example.jpg"
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"example")
+    new = tmp_path / "users" / "berk-can" / "outputs" / "figures" / "v1" / "reference_review" / "example.jpg"
+    records = migrate_layout(tmp_path, apply=True)
+    assert len(records) == 1 and records[0].status == "copied"
+    assert new.read_bytes() == old.read_bytes()
+    assert old.exists()

@@ -8,10 +8,10 @@ $VenvDir = Join-Path $ProjectRoot ".venv"
 
 $Directories = @(
     "data/raw/fit3d", "data/raw/human36m", "data/raw/mpi_inf_3dhp", "data/raw/other",
-    "data/v1/metadata", "data/v1/interim", "data/v1/processed", "data/v1/splits",
-    "data/v1/models/checkpoints", "data/v1/models/calibrators",
-    "data/v1/outputs/predictions", "data/v1/outputs/metrics", "data/v1/outputs/figures", "data/v1/outputs/reports",
-    "data/v1/outputs/logs", "data/v1/reference_review"
+    "data/metadata/v1", "data/interim/v1", "data/processed/v1", "data/splits/v1",
+    "models/checkpoints/v1", "models/calibrators/v1",
+    "outputs/predictions/v1", "outputs/metrics/v1", "outputs/figures/v1", "outputs/reports/v1",
+    "outputs/logs/v1", "outputs/figures/v1/reference_review"
 )
 foreach ($Directory in $Directories) {
     New-Item -ItemType Directory -Force -Path (Join-Path $ProjectRoot $Directory) | Out-Null

@@ -48,22 +48,29 @@ def test_verified_metadata_requires_evidence():
         script.validate_poses({"image::0": {"label": "standing", "verified": True}})
 
 
-def test_v1_layout_uses_persistent_version_root(tmp_path, monkeypatch):
+def test_v1_layout_matches_drive_categories(tmp_path, monkeypatch):
     from physioload_env import setup_environment, validate_processed_version
     monkeypatch.delenv("PHYSIOLOAD_PROCESSED_VERSION", raising=False)
     drive = tmp_path / "drive"
     cache = tmp_path / "cache"
     env = setup_environment(root=tmp_path, data_root=drive, artifacts_root=drive,
                             raw_data_root=cache, user="berk-can")
-    assert env.version_root == drive / "data" / "v1"
+    assert env.version_root == drive / "data"
     assert env.raw_dir == cache / "data" / "raw"
-    for directory in (env.metadata_dir, env.interim_dir, env.processed_dir, env.splits_dir,
-                      env.checkpoints_dir, env.calibrators_dir, env.predictions_dir,
-                      env.metrics_dir, env.figures_dir, env.reports_dir, env.logs_dir,
-                      env.reference_review_dir):
-        assert directory.is_relative_to(env.version_root)
+    assert env.user_root == drive / "users" / "berk-can"
+    for category in ("metadata", "interim", "processed", "splits"):
+        directory = getattr(env, category + "_dir")
+        assert directory == drive / "data" / category / "v1"
         assert directory.is_dir()
-    assert env.with_version("v2_next").metadata_dir == drive / "data" / "v2_next" / "metadata"
+    for category in ("checkpoints", "calibrators"):
+        assert getattr(env, category + "_dir") == env.user_root / "models" / category / "v1"
+    for category in ("predictions", "metrics", "figures", "reports", "logs"):
+        assert getattr(env, category + "_dir") == env.user_root / "outputs" / category / "v1"
+    assert env.reference_review_dir == env.figures_dir / "reference_review"
+    assert not (drive / "data" / "v1").exists()
+    assert not (env.outputs_dir / "reference_review").exists()
+    assert env.with_version("v2_next").metadata_dir == drive / "data" / "metadata" / "v2_next"
+    assert env.with_version("v2_next").metrics_dir == env.user_root / "outputs" / "metrics" / "v2_next"
     for name in ("raw", "archives", "metadata", "..", "a/b"):
         with pytest.raises(ValueError):
             validate_processed_version(name)
