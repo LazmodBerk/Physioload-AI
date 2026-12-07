@@ -156,35 +156,40 @@ def development_coverage_lock(
     minimum_images: int = 30,
     minimum_subjects: int = 5,
     minimum_pose_groups: int = 3,
+    approved_on_development: bool = False,
+    justification: str = "",
 ) -> dict[str, Any]:
-    """Confirm a static protocol only from train/validation coverage."""
+    """Report verified development coverage; counts alone never approve a protocol.
 
+    Anonymous geometry clusters remain exploratory strata, not verified poses.
+    The canonical notebook 02 additionally writes the lock before test processing.
+    """
     development = frames[frames.split.isin(["train", "validation"])].copy()
+    verified = development["reference_verified"].eq(True) if "reference_verified" in development else pd.Series(False, index=development.index)
+    development = development.loc[verified]
     labels = development.pose_label.fillna("").astype(str).str.strip().str.lower()
-    valid_labels = labels[~labels.isin({"", "unknown", "unknown_pose", "none", "nan"})]
+    pose_verified = development["pose_label_verified"].eq(True) if "pose_label_verified" in development else pd.Series(False, index=development.index)
+    valid_labels = labels[pose_verified & ~labels.isin({"", "unknown", "unknown_pose", "none", "nan"}) & ~labels.str.startswith("geometry_group")]
     evidence = {
         "development_images": int(len(development.drop_duplicates(["image_id", "sample_frame"]))),
         "development_subjects": int(development.subject_id.nunique()),
         "development_pose_groups": int(valid_labels.nunique()),
     }
-    confirmed = (
+    coverage_ready = (
         evidence["development_images"] >= minimum_images
         and evidence["development_subjects"] >= minimum_subjects
         and evidence["development_pose_groups"] >= minimum_pose_groups
     )
+    confirmed = bool(coverage_ready and approved_on_development is True and justification.strip())
     return {
         **evidence,
-        "confirmed_on_development": bool(confirmed),
+        "coverage_ready": bool(coverage_ready),
+        "confirmed_on_development": confirmed,
         "selection_split": "train+validation",
         "requirements": {
             "images": minimum_images,
             "subjects": minimum_subjects,
             "pose_groups": minimum_pose_groups,
         },
-        "justification": (
-            "Önceden tanımlı düşük-hareket eşikleri yalnız train/validation kapsamında "
-            "en az 30 görüntü, 5 kişi ve 3 referans-geometri grubu sağladı."
-            if confirmed
-            else "Train/validation kapsamı protokol kilidi için henüz yetersiz."
-        ),
+        "justification": justification.strip() if confirmed else "Pilot: doğrulanmış kapsam ve açık geliştirme onayı gerekli.",
     }

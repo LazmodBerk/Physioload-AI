@@ -73,7 +73,7 @@ biçimde `/content/physioload-data/data/raw/v2` altında açılır ve sonraki
 notebooklar yalnız bu yerel açılmış veriyi kullanır. Colab'da başarılı çıkarma
 sonrasında geçici TAR'lar varsayılan olarak silinir; çıkarılmış veri runtime
 boyunca yeniden kullanılır.
-Ham arşiv sürümü `v2`, işlenmiş veri sürümü `v2_split844`'tür.
+Ham arşiv sürümü `v2`, işlenmiş veri sürümü `v2_split844_research_audit`'tür.
 02, veri seti/split başına en fazla 150 medya işi ve iş başına en fazla
 16 statik aralık temsilcisi seçer. Bu üst sınırlar hedeflerin karşılandığı
 anlamına gelmez. 03, poz sonuçlarını varsayılan 10 işlik checkpoint gruplarında kaydeder.
@@ -86,12 +86,14 @@ kilitli eşik kararını değerlendirir. A0–A3 mevcut özelliklerin ortalamas�
 kullanır; eksik görünürlük puanı uydurulmaz. 05, 0.001/0.002/0.004 görüntü
 köşegeni oranlarında x/y ve ± bozunum uygular; Monte Carlo ana deney değildir.
 Zamansal medyan yalnız `PHYSIOLOAD_RUN_TEMPORAL_AUX=1` ile ayrı alt deneydir.
-Logistic regression eski yardımcı deney desteği olarak kalır, v2_split844 ana risk
+Logistic regression eski yardımcı deney desteği olarak kalır, v2_split844_research_audit ana risk
 skorunun yerine geçmez.
 
 30 görüntü/5 kişi/3 duruş tasarım ön denemesi; 150 eşlenmiş görüntü/5 kişi
 ön doğrulama; 1000 eşlenmiş görüntü/10 kişi/3 duruş/3 eklem göstergesi/2 görünüm
-ana deney hedefidir. 08 bunları gerçek geçerli çiftlerden denetler.
+ana deney hedefidir. 08 bunları ortak doğrulanmış referans çiftlerinden denetler.
+G1–G10 kanıt durumu ve kişi kümeli HP2 bootstrap raporlanır; geçici MPI
+referansları ayrı pilot çıktısında kalır.
 Kişi bazlı ayrım her veri setinde korunur. Test üzerinde eşik seçilmez.
 Sekizer kişili iki aktif veri seti ayrı ayrı 4 train, 2 validation ve 2 test
 olarak bölünür; birleşik kişi dağılımı 8/4/4'tür.
@@ -100,18 +102,18 @@ olarak bölünür; birleşik kişi dağılımı 8/4/4'tür.
 
 - `PHYSIOLOAD_DATASET_ARCHIVE_ROOT`: yerel veya bağlı arşiv dizini.
 - `PHYSIOLOAD_STAGE_AND_EXTRACT=1`: yerel ilk çıkarma için.
-- `PHYSIOLOAD_CAMERA_VIEW_MAP`: isteğe bağlı doğrulanmış kamera JSON'u; sayısal
-  derece veya `label, deviation_deg, plane_valid, bilateral_comparable,
-  fit3d_overlay_verified, fps` alanlarını içeren nesneler. Harita yoksa gerçek
-  kamera kimliği kategorik görünüm etiketi olur; açı/düzlem uydurulmaz.
-- `PHYSIOLOAD_POSE_LABEL_MAP`: isteğe bağlı gerçek deneme/görüntü/kare
-  etiketleri. Eksik etiketler yalnız train referans geometrisinde öğrenilen üç
-  adsız gruba atanır; bunlar semantik veya klinik duruş sınıfı değildir.
-- `PHYSIOLOAD_STATIC_PROTOCOL` ve `PHYSIOLOAD_QUALITY_PROTOCOL`: 02 ve 06 için
-  isteğe bağlı JSON ayarları. `configs/default.yaml` notebook varsayılanlarının
-  belgesidir; notebooklar YAML'dan otomatik yüklemez. Onay bayrağı varsayılan
-  false başlar. 02 ve 06 yalnız train/validation kapsamı yeterliyse kilidi
-  otomatik açar; test eşik seçimine katılmaz.
+- `PHYSIOLOAD_CAMERA_VIEW_MAP`: isteğe bağlı kamera JSON'u. Doğrulanmış
+  görünüm, RGB–referans eşleşmesi ve Fit3D örtüşmesi için gerçek inceleme
+  kanıtı gerekir; kamera kimliği tek başına doğrulanmış görünüm sayılmaz.
+- `PHYSIOLOAD_POSE_LABEL_MAP`: gerçek deneme/görüntü/kare anahtarına
+  `{"label": "...", "verified": true, "evidence": "..."}` nesnesi. Eksik
+  etiket unknown kalır; adsız geometri grupları semantik hedefe sayılmaz.
+- `PHYSIOLOAD_STATIC_PROTOCOL` ve `PHYSIOLOAD_QUALITY_PROTOCOL`: isteğe
+  bağlı JSON ayarları. YAML notebook varsayılanlarını belgeler, otomatik
+  yüklenmez. Açık geliştirme onayı ve gerekçe olmadan pilot durum korunur.
+  02 geliştirme taramasını testten önce kaydeder; 06 yalnız validation ile eşik seçer.
+- `PHYSIOLOAD_REVIEW_ALL_POSES=1`: seçilen tüm aday kareleri inceleme için kaydet.
+  İnceleme görselleri özel runtime/Drive alanında tutulur; Git'e yüklenmez.
 - `PHYSIOLOAD_VERIFIED_LOAD_MAP`: koşullu dış yük tanımı, yalnız doğrulanmış
   fiziksel girdilerle. Eksik yükte moment reddedilir.
 - `PHYSIOLOAD_PROCESSED_VERSION`: protokol/metadata değişirse yeni sürüm seçin.
@@ -142,7 +144,7 @@ notebook'ları değiştirmez. Çalıştırılmış kopyaları Drive'da
 
 ## Deney kaydı
 
-Aşağıdaki bağımsız yardımcı örnek, ana v2_split844 notebook akışının parçası değildir; örnek metrik gerçek deney sonucu değildir.
+Aşağıdaki bağımsız yardımcı örnek, ana v2_split844_research_audit notebook akışının parçası değildir; örnek metrik gerçek deney sonucu değildir.
 
 ```python
 from physioload.experiment import start_run
@@ -194,6 +196,8 @@ python -m pytest -q
 
 VS Code + Colab adımları için [kullanım kılavuzuna](docs/vscode-colab-kullanim.md)
 bakın.
+
+Ayrıntılı metadata ve protokol incelemesi: [Araştırma uyum kılavuzu](docs/research-audit.md).
 
 ## Bilimsel sınırlar
 

@@ -50,5 +50,15 @@ def test_development_lock_never_counts_test_rows():
     frames, refs = synthetic_frames(subjects=7, samples_per_subject=8)
     labeled, _ = assign_reference_geometry_groups(frames, refs)
     lock = development_coverage_lock(labeled)
-    assert lock["confirmed_on_development"]
+    assert not lock["confirmed_on_development"]
+    assert lock["development_subjects"] == 0
+
+    labeled["reference_verified"] = True
+    labeled["pose_label_verified"] = True
+    labeled["pose_label"] = [("standing", "bent", "raised_arms")[i % 3] for i in range(len(labeled))]
+    lock = development_coverage_lock(labeled)
+    assert lock["coverage_ready"]
+    assert not lock["confirmed_on_development"]
     assert lock["development_subjects"] == 5
+    approved = development_coverage_lock(labeled, approved_on_development=True, justification="development review")
+    assert approved["confirmed_on_development"]

@@ -1,10 +1,12 @@
 {
-  "_description": "İsteğe bağlı doğrulanmış semantik statik duruş etiketleri. Eşleme yoksa 02, yalnız train referans geometrisinden üç adsız grup öğrenir. Örnek anahtarları veri değildir.",
-  "_key_format": "image_id, trial_id veya image_id::sample_frame",
+  "_description": "Gerçek anatomik statik duruş etiketi, doğrulama durumu ve inceleme kaydı. Örnek yer tutucuları gerçek veri değildir. Doğrulanmamış etiketler unknown kalır.",
+  "_key_format": "image_id::sample_frame (öncelikli), image_id veya trial_id",
   "_target_distinct_labels": 3,
   "_examples_only_do_not_use_as_measurements": {
-    "<image_id>": null,
-    "<trial_id>": null,
-    "<image_id>::<sample_frame>": null
+    "<image_id>::<sample_frame>": {
+      "label": null,
+      "verified": false,
+      "evidence": null
+    }
   }
 }

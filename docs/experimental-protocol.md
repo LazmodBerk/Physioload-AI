@@ -10,10 +10,9 @@ Tek RGB görüntüsünde landmark konum hatalarının farklı statik biyomekanik
 1. Fit3D ve MPI-INF-3DHP erişim, lisans, kamera ve referans uygunluğunu doğrula.
    Human3.6M erişim izni alınana kadar deney kapsamı dışındadır ve hiçbir
    sonuçta kullanılmış gibi gösterilmez.
-   Doğrulanmış görünüm adı yoksa veri setinin gerçek kamera kimliği kategorik
-   görünüm etiketi olarak tutulur; kamera açısı veya ölçüm düzlemi uydurulmaz.
-   Semantik duruş etiketi yoksa üç adsız 2B geometri grubu yalnız train
-   referanslarından öğrenilir ve merkezleri validation/test için dondurulur.
+   Doğrulanmış görünüm ve semantik duruş etiketleri için gerçek inceleme
+   kanıtı gerekir; eksik etiketler unknown kalır. MPI sayısal izdüşüm uyumu
+   tek başına RGB zaman/anatomi eşleşmesi değildir. Fit3D örtüşme onayı gerekir.
 2. MediaPipe ile RTMPose modellerini aynı görüntüler ve ortak landmark şemasıyla
    karşılaştır.
 3. Referans 3B noktaları ilgili kamera düzlemine izdüşürerek eşdeğer 2B
@@ -30,7 +29,9 @@ işi seçilir. Her video veya görüntü dizisinden, önceden tanımlı düşük
 koşullarını geçen aralıklardan en fazla 16 temsilci alınır. Bu sınırlar test
 sonucuna bakarak değiştirilmez; kullanılan değerler nihai raporun köken
 bilgisine yazılır.
-Asgari 5 kişi, 30 görüntü ve 3 geometri grubu koşulu ayrıca doğrulanır.
+Asgari 5 kişi, 30 doğrulanmış görüntü ve 3 tanımlı duruş geliştirme kapsamıdır.
+02 yalnız geliştirme verisinde 27 eşik alternatifini inceler ve testten önce
+protokolü kilitler. Kapsam tek başına bilimsel onay değildir.
 
 ## Birincil ölçütler
 
@@ -52,13 +53,15 @@ Her aktif veri setindeki sekiz kişi sabit seed ile 4 train, 2 validation ve
 
 ## A0–A4 karşılaştırmaları
 
-1. A0 doğrudan poz ve ölçüm
-2. A1 uygun ardışık kayıtta zamansal süzme
-3. A2 geometrik tutarlılık
-4. A3 birleşik güvenilirlik puanı
-5. A4 fiziksel geçerlilik ve ölçüm duyarlılığı kullanan Kalite Kapısı
+1. A0 kritik landmark güveni C
+2. A1 + bağımsız görünürlük V
+3. A2 + kamera/düzlem B ve geometri G
+4. A3 + tahmin duyarlılığı U
+5. A4 fiziksel geçerlilik ve üç durumlu karar
 
-Yalnız model güvenini kullanan temel yöntem ayrıca raporlanır. Gerçek deney
+Zamansal medyan ana A0–A4 karşılaştırmasına dahil olmayan yardımcı deneydir.
+
+A0–A3 aynı doğrulanmış, hesaplanabilir referans havuzunda eşit kabul sayısıyla karşılaştırılır. A4 tüm adaylarda ayrı raporlanır. Gerçek deney
 sonuçları oluşmadan yeni mimarinin daha iyi olduğu varsayılmaz. Sayısal eşikler
 literatür, veri uygunluğu, validasyon dağılımı ve danışman kararıyla
 gerekçelendirilir.

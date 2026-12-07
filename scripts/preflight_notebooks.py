@@ -1,4 +1,4 @@
-"""Validate the external inputs for the v2_split844 static research notebooks."""
+"""Validate the external inputs for the v2_split844_research_audit static research notebooks."""
 from __future__ import annotations
 
 import json
@@ -34,7 +34,7 @@ def validate_views(views: dict) -> None:
             item = {"deviation_deg": item}
         if not isinstance(item, dict) or not item:
             raise ValueError(f"Kamera kaydı nesne veya sayısal derece olmalı: {key}")
-        for field in ("plane_valid", "bilateral_comparable", "fit3d_overlay_verified"):
+        for field in ("plane_valid", "bilateral_comparable", "fit3d_overlay_verified", "rgb_alignment_verified", "view_verified"):
             if field in item and item[field] is not None and not isinstance(item[field], bool):
                 raise ValueError(f"{key}: {field} boolean veya null olmalı")
         for field, lower, upper in (("deviation_deg", 0, 180), ("fps", 0, math.inf)):
@@ -48,6 +48,30 @@ def validate_views(views: dict) -> None:
         label = item.get("label")
         if label is not None and (not isinstance(label, str) or not label.strip()):
             raise ValueError(f"{key}: geçersiz kamera etiketi")
+
+        for flag, evidence in (("view_verified", "view_evidence"),
+                               ("fit3d_overlay_verified", "fit3d_overlay_evidence"),
+                               ("rgb_alignment_verified", "alignment_evidence")):
+            value = item.get(evidence)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"{key}: {evidence} boş olmayan metin olmalı")
+            if item.get(flag) is True and not value:
+                raise ValueError(f"{key}: {flag} için gerçek inceleme kanıtı gerekli")
+        if item.get("view_verified") is True and not label:
+            raise ValueError(f"{key}: doğrulanmış görünüm etiketi gerekli")
+
+
+def validate_poses(poses: dict) -> None:
+    for key, item in poses.items():
+        if not isinstance(item, dict) or not isinstance(item.get("verified"), bool):
+            raise ValueError(f"{key}: label, verified ve evidence alanlı duruş nesnesi gerekli")
+        label, evidence = item.get("label"), item.get("evidence")
+        if label is not None and (not isinstance(label, str) or not label.strip()):
+            raise ValueError(f"{key}: geçersiz duruş etiketi")
+        if evidence is not None and (not isinstance(evidence, str) or not evidence.strip()):
+            raise ValueError(f"{key}: geçersiz inceleme kaydı")
+        if item["verified"] and (not label or not evidence or label.lower().startswith(("unknown", "geometry_group"))):
+            raise ValueError(f"{key}: doğrulanmış semantik etiket ve kanıt gerekli")
 
 
 def validate_protocol(name: str, defaults: dict) -> dict:
@@ -82,6 +106,8 @@ def main() -> None:
     version = os.environ.get("PHYSIOLOAD_PROCESSED_VERSION", DEFAULT_VERSION)
     if not version or version in {".", ".."} or "/" in version or "\\" in version:
         raise ValueError("İşlenmiş veri sürümü basit dizin adı olmalı")
+    if version in {"v2_split844", "v5_static_research", "v4"}:
+        raise ValueError("Bu protokol için yeni işlenmiş veri sürümü gerekli; ham v2 korunur")
     access = json.loads((ROOT / "configs/dataset_access.v2.json").read_text(encoding="utf-8"))
     for spec in ARCHIVE_SPECS:
         if not access["datasets"][spec.dataset]["access_confirmed"]:
@@ -104,8 +130,7 @@ def main() -> None:
     views = load_optional_mapping("PHYSIOLOAD_CAMERA_VIEW_MAP")
     validate_views(views)
     poses = load_optional_mapping("PHYSIOLOAD_POSE_LABEL_MAP")
-    if any(not isinstance(v, str) or not v.strip() for v in poses.values()):
-        raise ValueError("Duruş etiketleri boş olmayan metin olmalı")
+    validate_poses(poses)
     static = validate_protocol("PHYSIOLOAD_STATIC_PROTOCOL", config["static_protocol"])
     quality = validate_protocol("PHYSIOLOAD_QUALITY_PROTOCOL", config["quality_protocol"])
     for field in ("fixed_pilot_acceptance_risk", "minimum_coverage"):
@@ -125,11 +150,11 @@ def main() -> None:
     print("Sürüm:", version, "Git:", configured or actual)
     print("Kamera override kaydı:", len(views), "Semantik duruş override kaydı:", len(poses))
     if not views:
-        print("Kamera görünümü gerçek kamera kimliğinden etiketlenecek; açı/düzlem bilinmeyen kalır.")
+        print("Kamera görünümü doğrulanmadı; kimlik kayıtlı kalır ancak hedefe sayılmaz.")
     if not poses:
-        print("Üç adsız duruş grubu yalnız train referans geometrisinden öğrenilecek.")
+        print("Semantik duruşlar doğrulanmadı; unknown olarak kalır.")
     if not static["confirmed_on_development"] or not quality["confirmed_on_development"]:
-        print("Başlangıç protokolleri pilot durumunda; 02 ve 06 geliştirme kanıtı yeterliyse otomatik kilitler.")
+        print("Başlangıç protokolleri pilot; açık geliştirme onayı ve gerekçe olmadan nihai sayılmaz.")
 
 
 if __name__ == "__main__":

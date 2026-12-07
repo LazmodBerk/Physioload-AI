@@ -1,20 +1,29 @@
 {
-  "_description": "Ölçüm düzlemine ilişkin isteğe bağlı doğrulanmış kamera metadatası. Harita yoksa kamera kimliği yalnız kategorik görünüm etiketi olur; açı/düzlem türetilmez. Örnek yer tutucuları gerçek ölçüm değildir.",
-  "_key_format": "<dataset>::<camera_id> veya <dataset>::<subject>::<trial>::<camera_id>",
+  "_description": "Gerçek RGB–referans zaman/anatomi, görünüm ve Fit3D örtüşme inceleme kanıtları. Aşağıdaki örnekler veri değildir. Onay yoksa pilot olarak kalır.",
+  "_key_format": "<dataset>::<subject>::<trial>::<camera_id> (öncelikli) veya <dataset>::<camera_id> (tüm ilgili denemeler doğrulanmışsa)",
   "_examples_only_do_not_use_as_measurements": {
     "Fit3D::<camera_id>": {
       "label": null,
+      "view_verified": false,
+      "view_evidence": null,
       "deviation_deg": null,
       "plane_valid": null,
       "bilateral_comparable": null,
       "fit3d_overlay_verified": false,
+      "fit3d_overlay_evidence": null,
+      "rgb_alignment_verified": false,
+      "alignment_evidence": null,
       "fps": null
     },
     "MPI-INF-3DHP::<camera_id>": {
       "label": null,
+      "view_verified": false,
+      "view_evidence": null,
       "deviation_deg": null,
       "plane_valid": null,
       "bilateral_comparable": null,
+      "rgb_alignment_verified": false,
+      "alignment_evidence": null,
       "fps": null
     }
   }
