@@ -69,7 +69,7 @@ def test_v1_layout_matches_drive_categories(tmp_path, monkeypatch):
         assert getattr(env, category + "_dir") == env.user_root / "models" / category / "v1"
     for category in ("predictions", "metrics", "figures", "reports", "logs"):
         assert getattr(env, category + "_dir") == env.user_root / "outputs" / category / "v1"
-    assert env.reference_review_dir == env.figures_dir / "reference_review"
+    assert env.reference_review_dir == env.figures_dir / "reference_review" / "fit3d_lr_r2"
     assert not (drive / "data" / "v1").exists()
     assert {p.name for p in env.outputs_dir.iterdir()} == {"predictions", "metrics", "figures", "reports", "logs"}
     assert not (env.outputs_dir / "reference_review").exists()

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import hashlib
 import cv2
 from physioload.landmarks import COMMON_LANDMARKS
-from physioload.reference_projection import project_fit3d, project_mpi, finite_in_frame, FIT3D_JOINTS, MPI_JOINTS
+from physioload.reference_projection import project_fit3d, project_mpi, finite_in_frame, FIT3D_JOINTS, MPI_JOINTS, REFERENCE_MAPPING_REVISION
 from physioload.terminal import tqdm
 import json
 from pathlib import Path
@@ -320,10 +320,12 @@ def prepare_prevalidation(
     if not frames_path.exists() or not references_path.exists():
         raise FileNotFoundError("Önce 02 çıktıları gerekli: static_frames.csv ve validated_reference_landmarks.csv")
     frames = pd.read_csv(frames_path)
+    if "reference_mapping_revision" not in frames or not frames.reference_mapping_revision.eq(REFERENCE_MAPPING_REVISION).all():
+        raise RuntimeError("Eski Fit3D sağ-sol eşlemesi: güncel 02 notebookunu baştan çalıştırın.")
     if target < 150 or reserve < 0:
         raise ValueError("scientific pilot requires at least 150 images and nonnegative reserve")
     from physioload_env import read_manifest
-    manifest = read_manifest(env.interim_dir / "static_protocol") or {}
+    manifest = read_manifest(env.interim_dir / ("static_protocol_" + REFERENCE_MAPPING_REVISION)) or {}
     maximum_error = float(manifest.get("params", {}).get("max_projection_error_px", 10.0))
     queue_path = env.reference_review_dir / "frame_evidence_queue.csv"
     review_limit = int(__import__("os").environ.get("PHYSIOLOAD_REVIEW_LIMIT", "300"))
@@ -370,7 +372,7 @@ def prepare_prevalidation(
     env.metrics_dir.mkdir(parents=True, exist_ok=True)
     selection_path = env.processed_dir / "prevalidation_selection.csv"
     selected.to_csv(selection_path, index=False)
-    coverage_frame = pd.DataFrame([{"phase": "engineering_prevalidation", **coverage}])
+    coverage_frame = pd.DataFrame([{"phase": "engineering_prevalidation", "reference_mapping_revision": REFERENCE_MAPPING_REVISION, **coverage}])
     coverage_frame.to_csv(env.metrics_dir / "prevalidation_coverage.csv", index=False)
     missing.to_csv(env.metrics_dir / "prevalidation_missing_evidence.csv", index=False)
     enriched.to_csv(env.metrics_dir / "prevalidation_candidates.csv", index=False)

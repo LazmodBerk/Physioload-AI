@@ -10,6 +10,10 @@
 6. 02a son hücresini çalıştırın. Referans projeksiyonlarının ham v2 runtime dosyaları mevcut olmalı; yoksa önce 01 ile aynı ham yolu geri getirin. 02'nin uzun taraması tekrarlanmaz. Son hücre reviewed JSON haritalarını oluşturup mevcut 02 CSV'leri üzerinden seçimi üretir. 02 son hücresinin yeniden çalıştırılması gerekmez. Sonuç `target_met=True` değilse 03'e geçmeyin; gerekirse daha fazla aday inceleyin.
 7. 03–08'i sırayla çalıştırın. 08 gerçek ortak eklem göstergelerini, A0–A4 kapsamını ve bilimsel hedefleri yeniden kontrol eder.
 
-Kayıtlar: `users/berk-can/outputs/figures/v1/reference_review/` altındaki journal ve reviewed JSON dosyaları; `data/processed/v1/prevalidation_selection.csv` ve `prevalidation_reference_landmarks.csv`; `users/berk-can/outputs/metrics/v1/prevalidation_coverage.csv`. Ham görseller ve inceleme kanıtları Git'e eklenmez.
+Kayıtlar: `users/berk-can/outputs/figures/v1/reference_review/fit3d_lr_r2/` altındaki journal ve reviewed JSON dosyaları; `data/processed/v1/prevalidation_selection.csv` ve `prevalidation_reference_landmarks.csv`; `users/berk-can/outputs/metrics/v1/prevalidation_coverage.csv`. Ham görseller ve inceleme kanıtları Git'e eklenmez.
 
 Mevcut 300 görsel yetersiz kalırsa, 02'nin yalnız son ön doğrulama hücresinden önce `os.environ["PHYSIOLOAD_REVIEW_LIMIT"]="500"` ile aday limitini artırabilirsiniz. 02a panelini yeniden açın; kuyruk genişlemesi aynı kare kimliklerine ait kararları korur. Statik taramayı yeniden çalıştırmayın.
+
+### Fit3D sağ-sol referans düzeltmesi (fit3d_lr_r2)
+
+Fit3D J25 alt uzuv indeksleri anatomik sol 1–3, sağ 4–6 olarak düzeltildi; üst uzuv ve MPI eşlemeleri değişmedi. Önceki RGB/overlay incelemesinde gözlenen ters etiketleme ile uyumlu olan bu değişiklik, [bağımsız Fit3D benchmark protokolündeki](https://github.com/Nestpr/fit3d-3d-pose-benchmark#evaluation-protocol) bacak tarafı uyuşmazlığıyla da tutarlıdır; yeni gerçek görüntülerde tekrar kontrol edilmelidir. İşlenmiş v1 ve ham v2 korunur. Eski inceleme kayıtları reference_review kökünde tarihsel kanıt olarak kalır, yeni inceleme alt klasörü `fit3d_lr_r2` kullanılır. 02'nin tamamını yeniden çalıştırın; yeni imzalı statik checkpoint ve protokol ayrı dizindedir. Sonra 02a'yı açın. Eski seçimleri/haritaları yeniden kullanmayın. 03 güncel eşleme işareti olmayan sonuçları reddeder. Ham arşivler silinmez.

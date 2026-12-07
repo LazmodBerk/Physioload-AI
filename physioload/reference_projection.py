@@ -12,12 +12,15 @@ from physioload.landmarks import COMMON_LANDMARKS
 from physioload.reference import camera_index_from_name, load_mpi_camera_calibration
 
 KEY = ["image_id", "sample_frame"]
-# Fit3D J25 ve MPI-INF-3DHP TRAIN 28 nokta sıraları, sıfır tabanlıdır.
+# Anatomical left/right, not image left/right. Fit3D J25 leg convention
+# corrected after RGB/overlay review; see docs/reference-review.md.
+# Fit3D J25 and MPI-INF-3DHP TRAIN 28 indices are zero-based.
+REFERENCE_MAPPING_REVISION = "fit3d_lr_r2"
 FIT3D_JOINTS = {
     "left_shoulder": 11, "left_elbow": 12, "left_wrist": 13,
     "right_shoulder": 14, "right_elbow": 15, "right_wrist": 16,
-    "left_hip": 4, "left_knee": 5, "left_ankle": 6,
-    "right_hip": 1, "right_knee": 2, "right_ankle": 3,
+    "left_hip": 1, "left_knee": 2, "left_ankle": 3,
+    "right_hip": 4, "right_knee": 5, "right_ankle": 6,
 }
 MPI_JOINTS = {
     "left_shoulder": 9, "left_elbow": 10, "left_wrist": 11,
