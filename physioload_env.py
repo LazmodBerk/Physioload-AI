@@ -19,7 +19,7 @@ from typing import Any
 
 
 DEFAULT_DRIVE_PROJECT = "MyDrive/PhysioLoad_AI_Project"
-# Versioned experiment results live in data/<version>; raw archives remain v2.
+# Shared data is versioned below each data category; user artifacts follow the same pattern.
 DEFAULT_VERSION = "v1"
 DRIVE_MOUNT_POINT = "/content/drive"
 MANIFEST_FILENAME = "manifest.json"
@@ -249,56 +249,60 @@ class Environment:
 
     @property
     def version_root(self) -> Path:
-        """Persistent root for a complete versioned research run."""
-        return self.data_root / "data" / self.processed_version
+        """Persistent shared-data root; each category contains its own version folder."""
+        return self.data_root / "data"
 
     @property
     def metadata_dir(self) -> Path:
-        return self.version_root / "metadata"
+        return self.version_root / "metadata" / self.processed_version
 
     @property
     def interim_dir(self) -> Path:
-        return self.version_root / "interim"
+        return self.version_root / "interim" / self.processed_version
 
     @property
     def processed_dir(self) -> Path:
-        return self.version_root / "processed"
+        return self.version_root / "processed" / self.processed_version
 
     @property
     def splits_dir(self) -> Path:
-        return self.version_root / "splits"
+        return self.version_root / "splits" / self.processed_version
 
     @property
     def checkpoints_dir(self) -> Path:
-        return self.version_root / "models" / "checkpoints"
+        return self.user_root / "models" / "checkpoints" / self.processed_version
 
     @property
     def calibrators_dir(self) -> Path:
-        return self.version_root / "models" / "calibrators"
+        return self.user_root / "models" / "calibrators" / self.processed_version
 
     @property
     def outputs_dir(self) -> Path:
-        return self.version_root / "outputs"
+        return self.user_root / "outputs"
 
     @property
     def predictions_dir(self) -> Path:
-        return self.outputs_dir / "predictions"
+        return self.outputs_dir / "predictions" / self.processed_version
 
     @property
     def metrics_dir(self) -> Path:
-        return self.outputs_dir / "metrics"
+        return self.outputs_dir / "metrics" / self.processed_version
 
     @property
     def figures_dir(self) -> Path:
-        return self.outputs_dir / "figures"
+        return self.outputs_dir / "figures" / self.processed_version
 
     @property
     def reports_dir(self) -> Path:
-        return self.outputs_dir / "reports"
+        return self.outputs_dir / "reports" / self.processed_version
 
     @property
     def logs_dir(self) -> Path:
-        return self.outputs_dir / "logs"
+        return self.outputs_dir / "logs" / self.processed_version
+
+    @property
+    def reference_review_dir(self) -> Path:
+        return self.outputs_dir / "reference_review" / self.processed_version
 
     def with_user(self, user: str) -> "Environment":
         updated = replace(self, user=resolve_user(user, self.root))
@@ -328,6 +332,7 @@ class Environment:
             self.figures_dir,
             self.reports_dir,
             self.logs_dir,
+            self.reference_review_dir,
         ):
             directory.mkdir(parents=True, exist_ok=True)
 
@@ -341,9 +346,12 @@ class Environment:
                 f"code root     : {self.root}",
                 f"artifacts root: {self.artifacts_root}",
                 f"data root     : {self.data_root}",
-                f"version root  : {self.version_root}",
+                f"data layout  : {self.version_root}",
+                f"data version : {self.processed_version}",
                 f"raw data root : {self.raw_data_root or self.data_root}",
                 f"user root     : {self.user_root}",
+                f"models root   : {self.user_root / 'models'}",
+                f"outputs root  : {self.outputs_dir}",
             ]
         )
 
@@ -417,9 +425,9 @@ def selected_user(selector, env: Environment) -> str:
 
 
 def version_selector(env: Environment):
-    versions_root = env.data_root / "data"
+    versions_root = env.data_root / "data" / "processed"
     versions = sorted(path.name for path in versions_root.iterdir()
-                      if path.is_dir() and (path / "processed").is_dir() and path.name.lower() not in RESERVED_DATA_DIRS)
+                      if path.is_dir() and path.name.lower() not in RESERVED_DATA_DIRS)
     if env.processed_version not in versions:
         versions.append(env.processed_version)
     try:

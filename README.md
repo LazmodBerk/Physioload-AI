@@ -16,8 +16,8 @@ FaceQR ile aynı çalışma ilkeleri korunur:
 - Lisanslı TAR arşivleri, checkpoint'ler ve deney çıktıları Google Drive'da
   kalıcıdır. Çalışma sırasında TAR önce yerel runtime diskine kopyalanır ve ham
   veri yerelde çıkarılır; poz/ölçüm işlemleri Drive mount üzerinden yapılmaz.
-- İşlenmiş veri, ayrımlar, checkpoint, metrik, şekil ve raporların tamamı
-  Drive proje kökünde `data/<sürüm>/` altında manifest ile sürümlenir (varsayılan `data/v1`).
+- İşlenmiş veri ve ayrımlar `data/<kategori>/<sürüm>/`; kişiye özel
+  checkpoint, metrik, şekil ve raporlar `users/<kullanıcı>/` altında sürümlenir.
 - Uzun işlemler tqdm ile tamamlanan birim sayısı, hız ve tahmini kalan süreyi gösterir.
 - Colab'da Drive bağlanamazsa çalışma durur; veri veya sonuçlar geçici runtime
   diskine sessizce yazılmaz.
@@ -37,14 +37,14 @@ configs/                       deney ve Quality Gate ayarları
 data/
   archives/{fit3d.tar.gz,mpi_inf_3dhp.tar}  Drive'daki lisanslı arşivler
   raw/{fit3d,mpi_inf_3dhp,other}  aktif lisanslı ham veri; Git'e girmez
-  v1/
-    metadata/                 kişi/deneme/kamera/referans envanteri
-    interim/                  statik adaylar, referanslar, poz checkpoint
-    processed/                işlenmiş veri
-    splits/                   kişi/deneme ayrımları
-    models/{checkpoints,calibrators}/
-    outputs/{predictions,metrics,figures,reports,logs}/
-    reference_review/         özel RGB ve örtüşme inceleme görselleri
+  metadata/v1/               kişi/deneme/kamera/referans envanteri
+  interim/v1/                statik adaylar ve referanslar
+  processed/v1/              işlenmiş veri
+  splits/v1/                 kişi/deneme ayrımları
+users/berk-can/
+  models/{checkpoints,calibrators}/v1/
+  outputs/{predictions,metrics,figures,reports,logs}/v1/
+  outputs/reference_review/v1/  özel RGB ve örtüşme inceleme görselleri
 notebooks/                     deney akışı
 scripts/                       kurulum, doğrulama ve Drive paketi
 tests/                         geometrik ve kalite kapısı testleri
@@ -132,7 +132,7 @@ Notebook üretici artık kanonik notebookları doğrular; eski hücreleri
 yeniden yazmaz. Temiz bir kopya için
 `python scripts/build_rich_notebooks.py --output-dir /tmp/physioload-notebooks`.
 Ön denetimin geçmesi nihai veri doğrulaması değildir. Rapor
-`data/v1/outputs/reports/physioload_a0_a4_report.html` ve
+`users/berk-can/outputs/reports/v1/physioload_a0_a4_report.html` ve
 `experiment_provenance.json`, G1–G10 CSV dosyalarını içerir.
 
 Bu proje sürümünde kullanıcı tarafından doğrulanan veri erişimi ve Drive'da
@@ -142,7 +142,7 @@ olarak yorumlanmaz.
 
 Tüm notebook'ları toplu çalıştıran `scripts/run_all_notebooks.py`, kaynak
 notebook'ları değiştirmez. Çalıştırılmış kopyaları Drive'da
-`data/<veri-surumu>/outputs/logs/executed_notebooks/` altına yazar.
+`users/<kullanıcı>/outputs/logs/<veri-surumu>/executed_notebooks/` altına yazar.
 
 ## Deney kaydı
 
@@ -163,8 +163,8 @@ run.record_metrics({"auroc": 0.91}, split="validation", synthetic_only=True)
 run.mark("completed")
 ```
 
-Checkpoint yapılandırması ve metrikler
-`<aşama>/<veri-sürümü>/<run_id>/` ağacında saklanır. Eşik seçimi yalnızca
+Checkpoint yapılandırması ve metrikler ilgili kullanıcı klasöründe
+`<kategori>/<veri-sürümü>/<aşama>/<run_id>/` ağacında saklanır. Eşik seçimi yalnızca
 validation bölümünde yapılır; test sonuçları eşik ayarlamak için kullanılmaz.
 
 Ana karar sırası fiziksel geçerlilik, ölçüm duyarlılığı ve Ölçüm Bazlı Kalite
@@ -216,8 +216,8 @@ Ayrıntılı metadata ve protokol incelemesi: [Araştırma uyum kılavuzu](docs/
 
 ## İlerleme ve yeni çıktı sürümü
 
-02, train/validation ve test medya işlerini ayrı gösterir; 03 kayıtlı checkpoint sayısından devam eder. 01 arşiv kopyası/özeti/güvenli çıkarma ve medya denetimini, 04–08 ölçüm/bozunum/karar/rapor aşamalarını gösterir. ETA geçmiş hızdan tahmindir; arşiv güvenlik taramasında toplam bilinmediğinde yalnız iş sayısı görünür. 02 için ilerleme çubuğu checkpoint değildir. Yeni data/v1 dizini eski sürümden otomatik kopyalanmaz; 00–08'i ilk kez sırayla çalıştırın. Ham v2 cache uygunsa yeniden kullanılır. `.env.example` şablondur; aktif kernel ortamında PHYSIOLOAD_PROCESSED_VERSION=v1 olduğundan emin olun.
+02, train/validation ve test medya işlerini ayrı gösterir; 03 kayıtlı checkpoint sayısından devam eder. 01 arşiv kopyası/özeti/güvenli çıkarma ve medya denetimini, 04–08 ölçüm/bozunum/karar/rapor aşamalarını gösterir. ETA geçmiş hızdan tahmindir; arşiv güvenlik taramasında toplam bilinmediğinde yalnız iş sayısı görünür. 02 için ilerleme çubuğu checkpoint değildir. Yeni `data/*/v1` ve `users/<kullanıcı>/*/v1` dizinleri eski sürümden otomatik kopyalanmaz; 00–08'i ilk kez sırayla çalıştırın. Ham v2 cache uygunsa yeniden kullanılır. `.env.example` şablondur; aktif kernel ortamında PHYSIOLOAD_PROCESSED_VERSION=v1 olduğundan emin olun.
 
 ### Terminal biçiminde çıktı
 
-Notebook ilerleme çubukları `physioload.terminal` üzerinden ASCII metin olarak gösterilir; Jupyter widget'ı kullanılmaz. Notebook çıktısında 5 saniye veya daha seyrek güncellemeler yeni satır olarak yazılır; gerçek terminalde aynı satır yenilenir. `rsync --progress` çıktı akışı doğrudan notebook stdout'una aktarılır (aktarılan boyut, yüzde, hız ve ETA). Özet sonuçlar, veri envanteri ve değerlendirmeler Jupyter/Pandas tabloları olarak gösterilir; yalnız ilerleme ve işlem günlükleri terminal metnidir. CSV/HTML/PNG dosyaları ve data/v1 yerleşimi değişmez.
+Notebook ilerleme çubukları `physioload.terminal` üzerinden ASCII metin olarak gösterilir; Jupyter widget'ı kullanılmaz. Notebook çıktısında 5 saniye veya daha seyrek güncellemeler yeni satır olarak yazılır; gerçek terminalde aynı satır yenilenir. `rsync --progress` çıktı akışı doğrudan notebook stdout'una aktarılır (aktarılan boyut, yüzde, hız ve ETA). Özet sonuçlar, veri envanteri ve değerlendirmeler Jupyter/Pandas tabloları olarak gösterilir; yalnız ilerleme ve işlem günlükleri terminal metnidir. CSV/HTML/PNG dosyaları kullanıcı çıktı ağacına yazılır.

@@ -136,7 +136,7 @@ class ExperimentRun:
             "written_at": _utc_now(),
         }
         _atomic_json(self.metrics_path, payload)
-        self.config["metrics_file"] = str(self.metrics_path.relative_to(self.env.version_root))
+        self.config["metrics_file"] = str(self.metrics_path.relative_to(self.env.artifacts_root))
         self.save_config()
         return self.metrics_path
 
@@ -212,7 +212,7 @@ def start_run(
         "context": env.context,
         "notes": notes,
         "paths": {
-            name: str(path.relative_to(env.version_root)) for name, path in dirs.items()
+            name: str(path.relative_to(env.artifacts_root)) for name, path in dirs.items()
         },
     })
     run = ExperimentRun(run_id, env, stage, dirs, config)

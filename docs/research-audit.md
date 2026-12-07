@@ -12,8 +12,8 @@ Sürüm: `v1`. Ham arşiv v2; Fit3D ve MPI-INF-3DHP, 50/25/25 kişi temelli ayr�
 - `PHYSIOLOAD_REVIEW_ALL_POSES=1`: bütün seçili aday görüntüleri inceleme kuyruğuna yazmak için. Lisanslı görüntüler özel çalışma alanında kalmalı; Git'e eklenmez.
 - Her metadata/protokol değişikliğinde yeni PHYSIOLOAD_PROCESSED_VERSION kullanın; ham v2 arşivlerini silmeyin.
 
-02 çıktıları: data_suitability.csv, static_reference_coverage.csv, static_development_threshold_sweep.csv, reference_and_pose_review_queue.csv. İnceleme görüntüleri kalıcı data/v1/reference_review altında. Tüm CSV ve raporlar aynı data/v1 kökünün ilgili alt dizinindedir. Tek görüntü tüm denemeleri doğrulamaz; görünürlük bağımsız etiketlenmediyse doğrulanmış örtülme iddiası yapılmaz.
+02 çıktıları: data_suitability.csv, static_reference_coverage.csv, static_development_threshold_sweep.csv, reference_and_pose_review_queue.csv. İnceleme görüntüleri `users/berk-can/outputs/reference_review/v1`; CSV ve raporlar kullanıcıya özel çıktı kategorilerinin `v1` klasörlerindedir. Paylaşılan veri yalnız `data/{metadata,interim,processed,splits}/v1` altında tutulur. Tek görüntü tüm denemeleri doğrulamaz; görünürlük bağımsız etiketlenmediyse doğrulanmış örtülme iddiası yapılmaz.
 
 08, ortak doğrulanmış referans çiftlerinde 150/5 ve 1000/10 hedeflerini, 3 duruş, 3 açı, 2 görünüm, G1–G10 kanıt durumunu; A0–A3 eşit kapsama, A4 ayrı karar dağılımı ve kişi kümeli bootstrap sonuçlarını raporlar. Sentetik dış yük kontrolü gerçek moment doğruluğu değildir. Tüm notebookların biçim/sözdizimi kontrolü gerçek veriyle uçtan uca doğrulamaya eşdeğer değildir.
 
-İlerleme terminal metnidir; özet sonuçlar Jupyter/Pandas tablolarıdır; bilimsel hesaplamalar, eşikler ve mevcut data/v1 kayıt yolları değişmez. 02 ilerleme çubuğu checkpoint değildir.
+İlerleme terminal metnidir; özet sonuçlar Jupyter/Pandas tablolarıdır; bilimsel hesaplamalar ve eşikler değişmez. 02 ilerleme çubuğu checkpoint değildir.
