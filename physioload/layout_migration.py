@@ -1,4 +1,4 @@
-"""Eski v1 Drive yerleşimini güvenli biçimde kategori/v1 ve kullanıcıya özel çıktı düzenine taşır."""
+"""Eski v1 Drive yerleşimini güvenli biçimde kategori/v1 ve kullanıcıya özel sonuç düzenine taşır."""
 
 from __future__ import annotations
 
@@ -16,32 +16,41 @@ class MigrationRecord:
 
 
 def migration_pairs(root: Path, user: str = "berk-can", version: str = "v1") -> list[tuple[Path, Path]]:
+    from physioload_env import validate_processed_version
+    validate_processed_version(version)
+    if not user or user in {".", ".."} or "/" in user or "\\" in user:
+        raise ValueError("user must be a simple directory name")
     legacy = root / "data" / version
-    data = root / "data"
     user_root = root / "users" / user
-    pairs = [(legacy / category, data / category / version)
+    pairs = [(legacy / category, root / "data" / category / version)
              for category in ("metadata", "interim", "processed", "splits")]
-    pairs.append((legacy / "history", data / "interim" / version / "history"))
     for category in ("checkpoints", "calibrators"):
         destination = user_root / "models" / category / version
-        for source in (legacy / "models" / category, user_root / "models" / version / category):
+        for source in (legacy / "models" / category,
+                       user_root / "models" / version / category,
+                       root / "models" / category / version):
             pairs.append((source, destination))
     for category in ("predictions", "metrics", "figures", "reports", "logs"):
         destination = user_root / "outputs" / category / version
-        for source in (legacy / "outputs" / category, user_root / "outputs" / version / category):
+        for source in (legacy / "outputs" / category,
+                       user_root / "outputs" / version / category,
+                       root / "outputs" / category / version):
             pairs.append((source, destination))
     review = user_root / "outputs" / "figures" / version / "reference_review"
     for source in (legacy / "reference_review", legacy / "outputs" / "reference_review",
                    user_root / "outputs" / "reference_review" / version,
-                   user_root / "outputs" / version / "reference_review"):
+                   user_root / "outputs" / version / "reference_review",
+                   root / "outputs" / "reference_review" / version):
         pairs.append((source, review))
-    # Previous versions kept model-inference checkpoints in shared interim.
-    # Keep the old files, and copy each experiment's pose checkpoint to models.
-    for interim in (legacy / "interim", data / "interim" / version):
+    pairs.append((legacy / "history", root / "data" / "interim" / version / "_history"))
+    # Older pose checkpoints lived beside shared interim data. Copy them to
+    # the user-specific checkpoint category while retaining their run ID.
+    for interim in (legacy / "interim", root / "data" / "interim" / version):
         if interim.is_dir():
-            for checkpoint in sorted(interim.glob("*/pose_checkpoint")):
-                pairs.append((checkpoint, user_root / "models" / "checkpoints" / version
-                              / checkpoint.parent.name / "pose_checkpoint"))
+            for run in sorted(interim.iterdir()):
+                if run.is_dir() and (run / "pose_checkpoint").is_dir():
+                    pairs.append((run / "pose_checkpoint",
+                                  user_root / "models" / "checkpoints" / version / run.name / "pose_checkpoint"))
     return pairs
 
 

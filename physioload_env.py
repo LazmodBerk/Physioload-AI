@@ -19,7 +19,7 @@ from typing import Any
 
 
 DEFAULT_DRIVE_PROJECT = "MyDrive/PhysioLoad_AI_Project"
-# Shared data and user artifacts are versioned below each existing category.
+# Shared data and personal artifacts use category-first version folders.
 DEFAULT_VERSION = "v1"
 DRIVE_MOUNT_POINT = "/content/drive"
 MANIFEST_FILENAME = "manifest.json"
@@ -192,7 +192,7 @@ def check_manifest(directory: Path, params: dict[str, Any]) -> tuple[str, str]:
     return (
         "mismatch",
         "parameters differ:\n" + "\n".join(differences)
-        + "\nuse a new experiment identity within the versioned category instead of overwriting it",
+        + "\nuse a new experiment identity under v1 instead of overwriting it",
     )
 
 
@@ -249,7 +249,7 @@ class Environment:
 
     @property
     def version_root(self) -> Path:
-        """Shared data category root; the version is appended by each category."""
+        """Shared data root. Each category has its own version directory."""
         return self.data_root / "data"
 
     @property
@@ -351,7 +351,6 @@ class Environment:
                 f"raw data root : {self.raw_data_root or self.data_root}",
                 f"user root     : {self.user_root}",
                 f"models root   : {self.user_root / 'models'}",
-                f"outputs root  : {self.outputs_dir}",
                 f"metadata      : {self.metadata_dir}",
                 f"interim       : {self.interim_dir}",
                 f"processed     : {self.processed_dir}",
@@ -359,7 +358,12 @@ class Environment:
                 f"checkpoints   : {self.checkpoints_dir}",
                 f"calibrators   : {self.calibrators_dir}",
                 f"metrics       : {self.metrics_dir}",
+                f"predictions   : {self.predictions_dir}",
+                f"figures       : {self.figures_dir}",
+                f"reports       : {self.reports_dir}",
+                f"logs          : {self.logs_dir}",
                 f"review        : {self.reference_review_dir}",
+                f"outputs root  : {self.outputs_dir}",
             ]
         )
 
@@ -433,7 +437,7 @@ def selected_user(selector, env: Environment) -> str:
 
 
 def version_selector(env: Environment):
-    versions_root = env.data_root / "data" / "processed"
+    versions_root = env.version_root / "processed"
     versions = sorted(path.name for path in versions_root.iterdir()
                       if path.is_dir() and path.name.lower() not in RESERVED_DATA_DIRS)
     if env.processed_version not in versions:

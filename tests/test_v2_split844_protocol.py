@@ -55,7 +55,10 @@ def test_v1_layout_matches_drive_categories(tmp_path, monkeypatch):
     cache = tmp_path / "cache"
     env = setup_environment(root=tmp_path, data_root=drive, artifacts_root=drive,
                             raw_data_root=cache, user="berk-can")
+    (drive / "data" / "archives").mkdir(exist_ok=True)
+    (drive / "data" / "raw").mkdir(exist_ok=True)
     assert env.version_root == drive / "data"
+    assert {p.name for p in env.version_root.iterdir()} == {"archives", "raw", "metadata", "interim", "processed", "splits"}
     assert env.raw_dir == cache / "data" / "raw"
     assert env.user_root == drive / "users" / "berk-can"
     for category in ("metadata", "interim", "processed", "splits"):
@@ -68,6 +71,7 @@ def test_v1_layout_matches_drive_categories(tmp_path, monkeypatch):
         assert getattr(env, category + "_dir") == env.user_root / "outputs" / category / "v1"
     assert env.reference_review_dir == env.figures_dir / "reference_review"
     assert not (drive / "data" / "v1").exists()
+    assert {p.name for p in env.outputs_dir.iterdir()} == {"predictions", "metrics", "figures", "reports", "logs"}
     assert not (env.outputs_dir / "reference_review").exists()
     assert env.with_version("v2_next").metadata_dir == drive / "data" / "metadata" / "v2_next"
     assert env.with_version("v2_next").metrics_dir == env.user_root / "outputs" / "metrics" / "v2_next"

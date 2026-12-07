@@ -39,3 +39,13 @@ def test_migrate_review_into_existing_figures_category(tmp_path):
     assert len(records) == 1 and records[0].status == "copied"
     assert new.read_bytes() == old.read_bytes()
     assert old.exists()
+
+
+def test_migrate_pose_checkpoint_preserves_run_identity(tmp_path: Path):
+    old = tmp_path / "data/v1/interim/engineering_prevalidation_x/pose_checkpoint/batch.json"
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"fixture")
+    records = migrate_layout(tmp_path, apply=True)
+    assert not any(r.status == "conflict" for r in records)
+    assert (tmp_path / "users/berk-can/models/checkpoints/v1/engineering_prevalidation_x/pose_checkpoint/batch.json").read_bytes() == b"fixture"
+    assert old.exists()
