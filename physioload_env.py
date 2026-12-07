@@ -20,7 +20,7 @@ from typing import Any
 
 DEFAULT_DRIVE_PROJECT = "MyDrive/PhysioLoad_AI_Project"
 # Match the research notebook protocol; raw archives remain v2.
-DEFAULT_VERSION = "v1"
+DEFAULT_VERSION = "v2_split844"
 DRIVE_MOUNT_POINT = "/content/drive"
 MANIFEST_FILENAME = "manifest.json"
 KNOWN_USERS = {

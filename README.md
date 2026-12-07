@@ -73,7 +73,7 @@ biçimde `/content/physioload-data/data/raw/v2` altında açılır ve sonraki
 notebooklar yalnız bu yerel açılmış veriyi kullanır. Colab'da başarılı çıkarma
 sonrasında geçici TAR'lar varsayılan olarak silinir; çıkarılmış veri runtime
 boyunca yeniden kullanılır.
-Ham arşiv sürümü `v2`, işlenmiş veri sürümü `v1`'tür.
+Ham arşiv sürümü `v2`, işlenmiş veri sürümü `v2_split844`'tür.
 02, veri seti/split başına en fazla 150 medya işi ve iş başına en fazla
 16 statik aralık temsilcisi seçer. Bu üst sınırlar hedeflerin karşılandığı
 anlamına gelmez. 03, poz sonuçlarını varsayılan 10 işlik checkpoint gruplarında kaydeder.
@@ -86,13 +86,15 @@ kilitli eşik kararını değerlendirir. A0–A3 mevcut özelliklerin ortalamas�
 kullanır; eksik görünürlük puanı uydurulmaz. 05, 0.001/0.002/0.004 görüntü
 köşegeni oranlarında x/y ve ± bozunum uygular; Monte Carlo ana deney değildir.
 Zamansal medyan yalnız `PHYSIOLOAD_RUN_TEMPORAL_AUX=1` ile ayrı alt deneydir.
-Logistic regression eski yardımcı deney desteği olarak kalır, v1 ana risk
+Logistic regression eski yardımcı deney desteği olarak kalır, v2_split844 ana risk
 skorunun yerine geçmez.
 
 30 görüntü/5 kişi/3 duruş tasarım ön denemesi; 150 eşlenmiş görüntü/5 kişi
 ön doğrulama; 1000 eşlenmiş görüntü/10 kişi/3 duruş/3 eklem göstergesi/2 görünüm
 ana deney hedefidir. 08 bunları gerçek geçerli çiftlerden denetler.
 Kişi bazlı ayrım her veri setinde korunur. Test üzerinde eşik seçilmez.
+Sekizer kişili iki aktif veri seti ayrı ayrı 4 train, 2 validation ve 2 test
+olarak bölünür; birleşik kişi dağılımı 8/4/4'tür.
 
 ### Gerçek veri ve pilot ayarları
 
@@ -140,7 +142,7 @@ notebook'ları değiştirmez. Çalıştırılmış kopyaları Drive'da
 
 ## Deney kaydı
 
-Aşağıdaki bağımsız yardımcı örnek, ana v1 notebook akışının parçası değildir; örnek metrik gerçek deney sonucu değildir.
+Aşağıdaki bağımsız yardımcı örnek, ana v2_split844 notebook akışının parçası değildir; örnek metrik gerçek deney sonucu değildir.
 
 ```python
 from physioload.experiment import start_run

@@ -60,8 +60,8 @@ def dataset_fingerprint(records: Iterable[SampleRecord]) -> str:
 def group_split(
     records: list[SampleRecord],
     *,
-    train_fraction: float = 0.70,
-    validation_fraction: float = 0.15,
+    train_fraction: float = 0.50,
+    validation_fraction: float = 0.25,
     seed: int = 42,
 ) -> dict[str, list[SampleRecord]]:
     """Split by subject so the same person never crosses partitions."""

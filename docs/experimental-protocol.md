@@ -47,6 +47,8 @@ Asgari 5 kişi, 30 görüntü ve 3 geometri grubu koşulu ayrıca doğrulanır.
 Kişi ve deneme bazında train, validation ve test ayrımı kullanılır. Aynı kişinin
 farklı kamera veya denemeleri farklı bölümlere geçemez. Kalite Kapısı eşikleri
 yalnız validation bölümünde seçilir. Test bölümü nihai değerlendirmeye ayrılır.
+Her aktif veri setindeki sekiz kişi sabit seed ile 4 train, 2 validation ve
+2 test olarak ayrılır; iki veri seti birlikte 8/4/4 kişi dağılımı oluşturur.
 
 ## A0–A4 karşılaştırmaları
 

@@ -21,6 +21,16 @@ def test_group_split_has_no_subject_leakage():
     assert sum(map(len, split.values())) == len(rows)
 
 
+def test_eight_subjects_are_split_four_two_two():
+    rows = [record(f"s{subject}", subject) for subject in range(8)]
+    split = group_split(rows, seed=42)
+    assert {name: len(items) for name, items in split.items()} == {
+        "train": 4,
+        "validation": 2,
+        "test": 2,
+    }
+
+
 def test_leakage_check_rejects_overlap():
     row = record("same", 1)
     with pytest.raises(ValueError):

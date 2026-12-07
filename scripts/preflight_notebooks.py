@@ -1,4 +1,4 @@
-"""Validate the external inputs for the v1 static research notebooks."""
+"""Validate the external inputs for the v2_split844 static research notebooks."""
 from __future__ import annotations
 
 import json
