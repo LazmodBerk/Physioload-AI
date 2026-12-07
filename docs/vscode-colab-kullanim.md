@@ -70,4 +70,4 @@ Secrets üzerinden kurulmalıdır; erişim anahtarı notebook'a veya Git'e yazı
 
 ## Terminal biçiminde ilerleme
 
-Notebooklarda beyaz widget kutuları yerine ASCII metin çubukları ve düz metin tabloları kullanılır. `rsync` arşiv aktarımının canlı çıktısı notebook stdout'una yönlendirilir; SHA-256 ve TAR çıkarma ayrı ilerleme gösterir. Toplamı önceden bilinmeyen taramalarda yalnız tamamlanan iş sayısı ve hız gösterilir.
+Notebooklarda beyaz widget kutuları yerine ASCII metin çubukları kullanılır. Sonuç tabloları IPython display ile önceki Jupyter/Pandas biçiminde gösterilir. `rsync` arşiv aktarımının canlı çıktısı notebook stdout'una yönlendirilir; SHA-256 ve TAR çıkarma ayrı ilerleme gösterir. Toplamı önceden bilinmeyen taramalarda yalnız tamamlanan iş sayısı ve hız gösterilir.

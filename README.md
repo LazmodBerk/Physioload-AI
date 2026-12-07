@@ -220,4 +220,4 @@ Ayrıntılı metadata ve protokol incelemesi: [Araştırma uyum kılavuzu](docs/
 
 ### Terminal biçiminde çıktı
 
-Notebook ilerleme çubukları `physioload.terminal` üzerinden ASCII metin olarak gösterilir; Jupyter widget'ı kullanılmaz. Notebook çıktısında 5 saniye veya daha seyrek güncellemeler yeni satır olarak yazılır; gerçek terminalde aynı satır yenilenir. `rsync --progress` çıktı akışı doğrudan notebook stdout'una aktarılır (aktarılan boyut, yüzde, hız ve ETA). CSV/HTML/PNG dosyaları ve data/v1 yerleşimi değişmez.
+Notebook ilerleme çubukları `physioload.terminal` üzerinden ASCII metin olarak gösterilir; Jupyter widget'ı kullanılmaz. Notebook çıktısında 5 saniye veya daha seyrek güncellemeler yeni satır olarak yazılır; gerçek terminalde aynı satır yenilenir. `rsync --progress` çıktı akışı doğrudan notebook stdout'una aktarılır (aktarılan boyut, yüzde, hız ve ETA). Özet sonuçlar, veri envanteri ve değerlendirmeler Jupyter/Pandas tabloları olarak gösterilir; yalnız ilerleme ve işlem günlükleri terminal metnidir. CSV/HTML/PNG dosyaları ve data/v1 yerleşimi değişmez.
