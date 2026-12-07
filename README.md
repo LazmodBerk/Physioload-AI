@@ -91,9 +91,12 @@ Zamansal medyan yalnız `PHYSIOLOAD_RUN_TEMPORAL_AUX=1` ile ayrı alt deneydir.
 Logistic regression eski yardımcı deney desteği olarak kalır, v1 ana risk
 skorunun yerine geçmez.
 
-30 görüntü/5 kişi/3 duruş tasarım ön denemesi; 150 eşlenmiş görüntü/5 kişi
-ön doğrulama; 1000 eşlenmiş görüntü/10 kişi/3 duruş/3 eklem göstergesi/2 görünüm
-ana deney hedefidir. 08 bunları ortak doğrulanmış referans çiftlerinden denetler.
+30 görüntü/5 kişi/3 duruş tasarım ön denemesi; bu dönem için zorunlu mühendislik
+ön doğrulaması 150 eşlenmiş görüntü/5 kişi/3 doğrulanmış semantik duruş/2
+doğrulanmış görünümdür. 1000 eşlenmiş görüntü/10 kişi/3 duruş/3 eklem
+göstergesi/2 görünüm ana deney hedefi ikinci dönem işidir. 08 bu hedefleri ortak
+doğrulanmış referans çiftlerinden ayrı ayrı denetler; tasarım teslimini ana deney
+tamamlanmış gibi göstermez.
 G1–G10 kanıt durumu ve kişi kümeli HP2 bootstrap raporlanır; geçici MPI
 referansları ayrı pilot çıktısında kalır.
 Kişi bazlı ayrım her veri setinde korunur. Test üzerinde eşik seçilmez.
@@ -110,6 +113,11 @@ olarak bölünür; birleşik kişi dağılımı 8/4/4'tür.
 - `PHYSIOLOAD_POSE_LABEL_MAP`: gerçek deneme/görüntü/kare anahtarına
   `{"label": "...", "verified": true, "evidence": "..."}` nesnesi. Eksik
   etiket unknown kalır; adsız geometri grupları semantik hedefe sayılmaz.
+- `PHYSIOLOAD_STUDY_MODE=engineering_design`: 03'ü 02 sonunda üretilen kanıtlı
+  150 karelik `data/processed/v1/prevalidation_selection.csv` ile sınırlar.
+  Uzun 02 taraması daha önce tamamlandıysa ortam hücresi ile 02'nin son
+  "Kanıtlı ön doğrulama" hücresini çalıştırmak yeterlidir. Bu hücre kanıt
+  uydurmaz; boş JSON şablonlarını `outputs/reference_review/v1` altında üretir.
 - `PHYSIOLOAD_STATIC_PROTOCOL` ve `PHYSIOLOAD_QUALITY_PROTOCOL`: isteğe
   bağlı JSON ayarları. YAML notebook varsayılanlarını belgeler, otomatik
   yüklenmez. Açık geliştirme onayı ve gerekçe olmadan pilot durum korunur.
@@ -124,8 +132,18 @@ olarak bölünür; birleşik kişi dağılımı 8/4/4'tür.
 
 ```bash
 python scripts/preflight_notebooks.py
+python scripts/prepare_prevalidation.py --camera-map /path/camera.json --pose-map /path/pose.json
 python scripts/build_rich_notebooks.py
 python -m pytest -q
+```
+
+Eski `data/v1/<kategori>` ve kullanıcıya ait eski sürüm-önce çıktı düzeni
+varsa önce kuru çalıştırma yapın. Araç farklı bir hedef dosyanın üzerine yazmaz
+ve kaynakları silmez:
+
+```bash
+python scripts/migrate_v1_layout.py /content/drive/MyDrive/PhysioLoad_AI_Project
+python scripts/migrate_v1_layout.py /content/drive/MyDrive/PhysioLoad_AI_Project --apply
 ```
 
 Notebook üretici artık kanonik notebookları doğrular; eski hücreleri
@@ -216,7 +234,7 @@ Ayrıntılı metadata ve protokol incelemesi: [Araştırma uyum kılavuzu](docs/
 
 ## İlerleme ve yeni çıktı sürümü
 
-02, train/validation ve test medya işlerini ayrı gösterir; 03 kayıtlı checkpoint sayısından devam eder. 01 arşiv kopyası/özeti/güvenli çıkarma ve medya denetimini, 04–08 ölçüm/bozunum/karar/rapor aşamalarını gösterir. ETA geçmiş hızdan tahmindir; arşiv güvenlik taramasında toplam bilinmediğinde yalnız iş sayısı görünür. 02 için ilerleme çubuğu checkpoint değildir. Yeni `data/*/v1` ve `users/<kullanıcı>/*/v1` dizinleri eski sürümden otomatik kopyalanmaz; 00–08'i ilk kez sırayla çalıştırın. Ham v2 cache uygunsa yeniden kullanılır. `.env.example` şablondur; aktif kernel ortamında PHYSIOLOAD_PROCESSED_VERSION=v1 olduğundan emin olun.
+02, train/validation ve test medya işlerini ayrı gösterir; 03 kayıtlı checkpoint sayısından devam eder. 01 arşiv kopyası/özeti/güvenli çıkarma ve medya denetimini, 04–08 ölçüm/bozunum/karar/rapor aşamalarını gösterir. ETA geçmiş hızdan tahmindir; arşiv güvenlik taramasında toplam bilinmediğinde yalnız iş sayısı görünür. 02 için ilerleme çubuğu checkpoint değildir. Yeni `data/*/v1` ve `users/<kullanıcı>/*/v1` dizinlerine eski çıktılar yalnız yukarıdaki açık, güvenli geçiş komutuyla kopyalanır. Ham v2 cache uygunsa yeniden kullanılır. `.env.example` şablondur; aktif kernel ortamında PHYSIOLOAD_PROCESSED_VERSION=v1 olduğundan emin olun.
 
 ### Terminal biçiminde çıktı
 
