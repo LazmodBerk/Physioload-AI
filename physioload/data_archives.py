@@ -7,13 +7,12 @@ import inspect
 import json
 import os
 import shutil
-import subprocess
 import tarfile
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from tqdm.auto import tqdm
+from physioload.terminal import tqdm, run_streamed
 
 from physioload.data import RAW_DATASET_DIRECTORIES
 
@@ -126,19 +125,13 @@ def stage_dataset_archive(
     )
     if needs_copy:
         temporary_copy = local_archive.with_suffix(local_archive.suffix + ".partial")
-        print(f"Drive arşivi runtime diskine kopyalanıyor: {archive}")
+        print(f"Drive arşivi runtime diskine kopyalanıyor: {archive}", flush=True)
+        print(f"Arşiv boyutu: {source_stat.st_size / 1024**3:.2f} GiB", flush=True)
         if shutil.which("rsync"):
-            subprocess.run(
-                [
-                    "rsync",
-                    "-ah",
-                    "--partial",
-                    "--progress",
-                    str(archive),
-                    str(temporary_copy),
-                ],
-                check=True,
-            )
+            run_streamed([
+                "rsync", "-ah", "--partial", "--progress",
+                str(archive), str(temporary_copy),
+            ])
         else:
             with archive.open("rb") as source, temporary_copy.open("wb") as target, tqdm(total=source_stat.st_size, desc=f"Kopyala | {archive.name}", unit="B", unit_scale=True, unit_divisor=1024, mininterval=1.0) as bar:
                 for chunk in iter(lambda: source.read(8 * 1024 * 1024), b""):
@@ -148,7 +141,9 @@ def stage_dataset_archive(
         if temporary_copy.stat().st_size != source_stat.st_size:
             raise OSError(f"yerel arşiv kopyası eksik: {archive.name}")
         os.replace(temporary_copy, local_archive)
+        print(f"Kopyalama tamamlandı: {archive.name}", flush=True)
 
+    print(f"SHA-256 doğrulanıyor: {local_archive.name}", flush=True)
     digest = sha256_file(local_archive)
     expected = _expected_sha256(archive)
     if expected is not None and digest != expected:
@@ -170,12 +165,14 @@ def stage_dataset_archive(
     with tempfile.TemporaryDirectory(prefix=f".{dataset}-", dir=destination.parent) as temp_name:
         temporary_directory = Path(temp_name)
         with tarfile.open(local_archive, mode="r:*") as source:
+            print(f"TAR güvenlik taraması: {dataset}", flush=True)
             members = _validate_members(source)
             filter_arguments = (
                 {"filter": "fully_trusted"}
                 if "filter" in inspect.signature(source.extractall).parameters
                 else {}
             )
+            print(f"TAR çıkarılıyor: {dataset} ({len(members)} üye)", flush=True)
             source.extractall(temporary_directory, members=tqdm(members, desc=f"Çıkar | {dataset}", unit="üye", mininterval=1.0), **filter_arguments)
         manifest = {
             "dataset": dataset,

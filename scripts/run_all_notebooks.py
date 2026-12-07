@@ -4,10 +4,10 @@ import sys
 import asyncio
 from pathlib import Path
 import nbformat
-from tqdm.auto import tqdm
 from nbconvert.preprocessors import ExecutePreprocessor
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from physioload.terminal import tqdm
 from physioload_env import setup_environment
 
 if sys.platform == "win32":

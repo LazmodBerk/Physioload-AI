@@ -74,7 +74,9 @@ def test_every_notebook_has_progress_and_v1_bootstrap():
     for name in script.NOTEBOOKS:
         nb = json.loads((ROOT / "notebooks" / f"{name}.ipynb").read_text())
         code = "\n".join("".join(cell["source"]) for cell in nb["cells"] if cell["cell_type"] == "code")
-        assert "from tqdm.auto import tqdm" in code
+        assert "from physioload.terminal import tqdm, print_table" in code
+        assert "from tqdm.auto" not in code
+        assert "display(" not in code
         assert "tqdm(" in code
         assert 'PHYSIOLOAD_PROCESSED_VERSION", "v1"' in code
         assert 'env.version_root' in code

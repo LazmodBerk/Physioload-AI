@@ -217,3 +217,7 @@ Ayrıntılı metadata ve protokol incelemesi: [Araştırma uyum kılavuzu](docs/
 ## İlerleme ve yeni çıktı sürümü
 
 02, train/validation ve test medya işlerini ayrı gösterir; 03 kayıtlı checkpoint sayısından devam eder. 01 arşiv kopyası/özeti/güvenli çıkarma ve medya denetimini, 04–08 ölçüm/bozunum/karar/rapor aşamalarını gösterir. ETA geçmiş hızdan tahmindir; arşiv güvenlik taramasında toplam bilinmediğinde yalnız iş sayısı görünür. 02 için ilerleme çubuğu checkpoint değildir. Yeni data/v1 dizini eski sürümden otomatik kopyalanmaz; 00–08'i ilk kez sırayla çalıştırın. Ham v2 cache uygunsa yeniden kullanılır. `.env.example` şablondur; aktif kernel ortamında PHYSIOLOAD_PROCESSED_VERSION=v1 olduğundan emin olun.
+
+### Terminal biçiminde çıktı
+
+Notebook ilerleme çubukları `physioload.terminal` üzerinden ASCII metin olarak gösterilir; Jupyter widget'ı kullanılmaz. Notebook çıktısında 5 saniye veya daha seyrek güncellemeler yeni satır olarak yazılır; gerçek terminalde aynı satır yenilenir. `rsync --progress` çıktı akışı doğrudan notebook stdout'una aktarılır (aktarılan boyut, yüzde, hız ve ETA). CSV/HTML/PNG dosyaları ve data/v1 yerleşimi değişmez.

@@ -67,3 +67,7 @@ Varsayılan HTTPS deposu herkese açık olduğu için Colab'da kimlik bilgisi
 gerekmez. Depo özel yapılırsa `PHYSIOLOAD_REPO_URL` için erişim yöntemi Colab
 Secrets üzerinden kurulmalıdır; erişim anahtarı notebook'a veya Git'e yazılmaz.
 
+
+## Terminal biçiminde ilerleme
+
+Notebooklarda beyaz widget kutuları yerine ASCII metin çubukları ve düz metin tabloları kullanılır. `rsync` arşiv aktarımının canlı çıktısı notebook stdout'una yönlendirilir; SHA-256 ve TAR çıkarma ayrı ilerleme gösterir. Toplamı önceden bilinmeyen taramalarda yalnız tamamlanan iş sayısı ve hız gösterilir.
