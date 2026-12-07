@@ -302,7 +302,7 @@ class Environment:
 
     @property
     def reference_review_dir(self) -> Path:
-        return self.figures_dir / "reference_review" / "fit3d_lr_r2"
+        return self.figures_dir / "reference_review" / "anatomical_lr_r3"
 
     def with_user(self, user: str) -> "Environment":
         updated = replace(self, user=resolve_user(user, self.root))

@@ -15,7 +15,8 @@ KEY = ["image_id", "sample_frame"]
 # Anatomical left/right, not image left/right. Fit3D J25 leg convention
 # corrected after RGB/overlay review; see docs/reference-review.md.
 # Fit3D J25 and MPI-INF-3DHP TRAIN 28 indices are zero-based.
-REFERENCE_MAPPING_REVISION = "fit3d_lr_r2"
+REFERENCE_MAPPING_REVISION = "anatomical_lr_r3"
+PREVIOUS_MAPPING_REVISION = "fit3d_lr_r2"
 FIT3D_JOINTS = {
     "left_shoulder": 11, "left_elbow": 12, "left_wrist": 13,
     "right_shoulder": 14, "right_elbow": 15, "right_wrist": 16,
@@ -25,8 +26,9 @@ FIT3D_JOINTS = {
 MPI_JOINTS = {
     "left_shoulder": 9, "left_elbow": 10, "left_wrist": 11,
     "right_shoulder": 14, "right_elbow": 15, "right_wrist": 16,
-    "left_hip": 23, "left_knee": 24, "left_ankle": 25,
-    "right_hip": 18, "right_knee": 19, "right_ankle": 20,
+    # MPI TRAIN 28: anatomical left leg precedes anatomical right leg.
+    "left_hip": 18, "left_knee": 19, "left_ankle": 20,
+    "right_hip": 23, "right_knee": 24, "right_ankle": 25,
 }
 
 def finite_in_frame(xy, width, height):

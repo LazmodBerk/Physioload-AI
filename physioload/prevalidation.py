@@ -321,7 +321,7 @@ def prepare_prevalidation(
         raise FileNotFoundError("Önce 02 çıktıları gerekli: static_frames.csv ve validated_reference_landmarks.csv")
     frames = pd.read_csv(frames_path)
     if "reference_mapping_revision" not in frames or not frames.reference_mapping_revision.eq(REFERENCE_MAPPING_REVISION).all():
-        raise RuntimeError("Eski Fit3D sağ-sol eşlemesi: güncel 02 notebookunu baştan çalıştırın.")
+        raise RuntimeError("Eski sağ-sol eşlemesi: 02a referans yenileme hücresini veya tam 02 çalıştırın.")
     if target < 150 or reserve < 0:
         raise ValueError("scientific pilot requires at least 150 images and nonnegative reserve")
     from physioload_env import read_manifest
@@ -339,11 +339,13 @@ def prepare_prevalidation(
         camera_map_path, pose_map_path = ReviewSession(env.reference_review_dir).export()
     camera_map_path = camera_map_path or env.reference_review_dir / "camera_view_map.template.json"
     pose_map_path = pose_map_path or env.reference_review_dir / "pose_label_map.template.json"
-    enriched = apply_validation_evidence(
-        frames,
-        load_evidence_map(camera_map_path),
-        load_evidence_map(pose_map_path),
-    )
+    # Require evidence to be from this exact revision, not a valid old overlay.
+    def current_records(path):
+        records = load_evidence_map(path)
+        root = (env.reference_review_dir / "frame_evidence").resolve()
+        return {k: v for k, v in records.items() if isinstance(v, dict)
+                and Path(str(v.get("review_path") or ".")).resolve().parent == root}
+    enriched = apply_validation_evidence(frames, current_records(camera_map_path), current_records(pose_map_path))
     confirmed = enriched[enriched.split.isin(["train","validation"]) & enriched.reference_verified.eq(True)
                          & enriched.view_verified.eq(True) & enriched.pose_label_verified.eq(True)]
     rows = []
@@ -360,9 +362,21 @@ def prepare_prevalidation(
         except (ValueError, OSError, KeyError, IndexError, TypeError, cv2.error) as exc:
             failures.append({"image_id":row.image_id,"sample_frame":row.sample_frame,"reason":str(exc)})
     references = pd.DataFrame(rows,columns=KEY+["landmark","x","y","observed"])
-    selected, coverage, missing = balanced_prevalidation_subset(
+    pool, _, missing = balanced_prevalidation_subset(
         enriched, references, target=target, seed=seed, reserve=reserve,
     )
+    selected = pool.iloc[:target].copy()
+    reserve_rows = pool.iloc[target:target + reserve].copy()
+    coverage = _coverage(selected, target, 5, 3, 2)
+    coverage["reserve_target"] = int(reserve)
+    coverage["reserve_images"] = int(len(reserve_rows))
+    coverage["reserve_met"] = bool(len(reserve_rows) >= reserve)
+    coverage["both_datasets"] = set(selected.dataset) == {"Fit3D", "MPI-INF-3DHP"}
+    coverage["target_met"] = bool(coverage["target_met"] and coverage["reserve_met"] and coverage["both_datasets"])
+    env.processed_dir.mkdir(parents=True, exist_ok=True)
+    reserve_rows.to_csv(env.processed_dir / "prevalidation_reserve.csv", index=False)
+    references.merge(reserve_rows[KEY], on=KEY, how="inner", validate="many_to_one").to_csv(
+        env.processed_dir / "prevalidation_reserve_reference_landmarks.csv", index=False)
     reference_path = env.processed_dir / "prevalidation_reference_landmarks.csv"
     env.processed_dir.mkdir(parents=True,exist_ok=True)
     env.metrics_dir.mkdir(parents=True,exist_ok=True)
