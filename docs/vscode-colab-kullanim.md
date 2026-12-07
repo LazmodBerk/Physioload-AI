@@ -8,7 +8,7 @@ VS Code'da `google.colab` uzantısı kullanılacaktır.
 ```text
 Yerel VS Code                  Colab runtime                 Google Drive
 notebooks/*.ipynb  -------->  /content/physioload-ai  <---- PhysioLoad_AI_Project
-proje kodu                     GPU / geçici disk             data/*/v1 + users/berk-can/*/v1
+proje kodu                     GPU / geçici disk             data/v1
 ```
 
 ## İlk bağlantı
@@ -42,7 +42,7 @@ açık hata ile durur.
 
 ## Günlük kullanım
 
-Notebook'ları numara sırasıyla çalıştırın. Veri ve ayrımlar `data/{metadata,interim,processed,splits}/v1/`; checkpoint, inceleme görselleri ve çıktılar `users/berk-can/` altında saklanır. Runtime kopsa bile Drive çıktıları kalır. Yeni sürüm önceki dizinleri silmez. 02 ve diğer uzun döngülerde ilerleme/ETA gösterilir.
+Notebook'ları numara sırasıyla çalıştırın. Bütün kalıcı sonuçlar `data/v1/` altında saklanır. Runtime kopsa bile Drive çıktıları kalır. Yeni sürüm önceki dizinleri silmez. 02 ve diğer uzun döngülerde ilerleme/ETA gösterilir.
 
 `01` notebooku varsayılan olarak paylaşılan Drive klasörü
 `1_Gps_is5N1IlNrHQI0mx3fGi0o5tKhTh` içindeki lisanslı arşivlere Colab hesabıyla
@@ -71,3 +71,12 @@ Secrets üzerinden kurulmalıdır; erişim anahtarı notebook'a veya Git'e yazı
 ## Terminal biçiminde ilerleme
 
 Notebooklarda beyaz widget kutuları yerine ASCII metin çubukları kullanılır. Sonuç tabloları IPython display ile önceki Jupyter/Pandas biçiminde gösterilir. `rsync` arşiv aktarımının canlı çıktısı notebook stdout'una yönlendirilir; SHA-256 ve TAR çıkarma ayrı ilerleme gösterir. Toplamı önceden bilinmeyen taramalarda yalnız tamamlanan iş sayısı ve hız gösterilir.
+
+ 02 çalışmasını kullanma
+1. Ham v2 runtime cache erişilebilir olmalı (gerekiyorsa 01'i çalıştır).
+2. Mevcut data/v1/interim/static_frames.csv ve validated_reference_landmarks.csv varsa 02'nin yalnız ortam ve son kanıtlı ön doğrulama hücresini çalıştır.
+3. data/v1/reference_review/frame_evidence_queue.csv ve frame_evidence/*.jpg incelenir. Her JPG sol tarafta RGB, sağda referans overlay. JSON şablonları kare anahtarına özgüdür; reviewer, method, review_path, review_sha256, gerçek açıklama ve ilgili doğrulama alanları doldurulmadan kayıt sayılmaz. Kamera görünümü ve düzlem bilgisi ham RGB/kamera metadatasına dayanmalı, referans koordinatları karar girdisi olmamalı. Semantik duruş etiketleri gerçek duruşlara dayanır. Onaylanamayan kayıtları false bırak.
+4. Şablonların kopyalarını kullanabilir veya doğrudan doldurabilirsin; PHYSIOLOAD_CAMERA_VIEW_MAP ve PHYSIOLOAD_POSE_LABEL_MAP ile yolları ver. Yeniden yalnız son hücreyi çalıştır. Fit3D dahil doğrulanmış adayların seçilen referans koordinatları yeniden üretilir; başarılı ve başarısız kayıtlar ayrı CSV olur. Review limit daha fazla aday gerekirse artırılır. 150 hedefi + önceden belirlenen 50 rezerv hata değerlerine bakılmadan seçilir.
+5. prevalidation_coverage.csv hedef karşılanmışsa 03–08 çalıştır. Model başarısızlıkları gizlenmez; 08 en az üç ortak açı ve geçerli kapsamı yeniden kontrol eder. 02 ağır tarama yeniden gerektiğinde imzalı çoklu tablo checkpoint'i kullanılır; önceki tarama sonuçlarını silme. Onaysız statik eşikler fixed_pilot kalır; pilot bağımsız test değildir.
+6. 08 G1–G10 tasarım/teknik/deney kanıtı ayrımını, H1–H6 ve AS/HP raporlarını üretir. Sentetik test gerçek biyomekanik doğruluk değildir. Ana deney için geliştirmede gerekçeli statik ve kalite protokolü kilidi gerekir; final bağımsız test ancak bu koşullarda raporlanır.
+

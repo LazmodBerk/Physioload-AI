@@ -22,6 +22,10 @@ def load_optional_mapping(name: str) -> dict:
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         raise ValueError(f"{name}: JSON nesnesi gerekli")
+    for wrapper in ("views", "camera_views", "labels", "pose_labels", "annotations"):
+        if isinstance(payload.get(wrapper), dict):
+            payload = payload[wrapper]
+            break
     mapping = {key: item for key, item in payload.items() if not key.startswith("_")}
     if not mapping:
         raise ValueError(f"{name}: gerçek kayıt içermeli; örnek dosya tek başına yeterli değil")

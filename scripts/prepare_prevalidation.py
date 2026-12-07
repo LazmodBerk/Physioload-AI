@@ -21,9 +21,10 @@ def main() -> int:
     parser.add_argument("--camera-map", default=os.environ.get("PHYSIOLOAD_CAMERA_VIEW_MAP", ""))
     parser.add_argument("--pose-map", default=os.environ.get("PHYSIOLOAD_POSE_LABEL_MAP", ""))
     parser.add_argument("--target", type=int, default=int(os.environ.get("PHYSIOLOAD_PREVALIDATION_TARGET", "150")))
+    parser.add_argument('--reserve', type=int, default=int(os.environ.get('PHYSIOLOAD_PREVALIDATION_RESERVE','50')))
     args = parser.parse_args()
     env = setup_environment(root=ROOT)
-    result = prepare_prevalidation(env, camera_map_path=args.camera_map, pose_map_path=args.pose_map, target=args.target)
+    result = prepare_prevalidation(env, camera_map_path=args.camera_map, pose_map_path=args.pose_map, target=args.target, reserve=args.reserve)
     print(result.coverage.to_string(index=False))
     print(f"Seçim: {result.selection_path}")
     if not bool(result.coverage.iloc[0].target_met):

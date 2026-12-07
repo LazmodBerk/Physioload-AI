@@ -20,16 +20,29 @@ from physioload.static_selection import select_static_frames
 class ResumableCsvBatches:
     """Immutable compressed CSV batches plus an atomic completed-job index."""
 
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, *, signature=None):
         self.directory = Path(directory)
+        if signature is not None:
+            digest = hashlib.sha256(json.dumps(signature, sort_keys=True, default=str).encode()).hexdigest()
+            self.directory = self.directory / digest
+        self.signature = signature
         self.directory.mkdir(parents=True, exist_ok=True)
         self.state_path = self.directory / "state.json"
         state = json.loads(self.state_path.read_text(encoding="utf-8")) if self.state_path.exists() else {}
         self.completed_jobs = set(state.get("completed_jobs", []))
+        if signature is not None:
+            self.completed_jobs = {job for part in self.directory.glob('batch_*.json') for job in json.loads(part.read_text())['jobs']}
 
     def append(self, rows: list[dict], completed_jobs: Iterable[str]) -> None:
         jobs = list(completed_jobs)
         if not jobs:
+            return
+        if self.signature is not None:
+            if any(job in self.completed_jobs for job in jobs):
+                raise ValueError('duplicate checkpoint job')
+            token = hashlib.sha256(json.dumps(sorted(jobs)).encode()).hexdigest()
+            _atomic_json(self.directory / f'batch_{token}.json', {'jobs': jobs, 'rows': rows})
+            self.completed_jobs.update(jobs)
             return
         if rows:
             existing = sorted(self.directory.glob("part_*.csv.gz"))
@@ -41,6 +54,9 @@ class ResumableCsvBatches:
         _atomic_json(self.state_path, {"completed_jobs": sorted(self.completed_jobs)})
 
     def load(self) -> pd.DataFrame:
+        if self.signature is not None:
+            rows = [row for path in sorted(self.directory.glob('batch_*.json')) for row in json.loads(path.read_text())['rows']]
+            return pd.DataFrame(rows)
         parts = [pd.read_csv(path) for path in sorted(self.directory.glob("part_*.csv.gz"))]
         return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
@@ -48,7 +64,7 @@ class ResumableCsvBatches:
 def _atomic_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".partial")
-    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2, default=lambda value: value.item() if hasattr(value, "item") else str(value)) + "\n", encoding="utf-8")
     temporary.replace(path)
 
 
@@ -390,3 +406,41 @@ def run_static_frame_selection(
     if missing:
         raise FileNotFoundError(f"checkpoint içindeki {len(missing)} video karesi geri yüklenemedi")
     return result
+
+
+class ResumableTableBatches:
+    """Atomic multi-table batches: completion and data share a single file."""
+    def __init__(self, directory, *, signature, flush_every=10):
+        if flush_every < 1:
+            raise ValueError("flush_every must be positive")
+        token = hashlib.sha256(json.dumps(signature, sort_keys=True, default=str).encode()).hexdigest()
+        self.directory = Path(directory) / token
+        self.directory.mkdir(parents=True, exist_ok=True)
+        self.flush_every = flush_every
+        self.pending = {}
+        self.completed_jobs = {job for path in self.directory.glob("batch_*.json")
+                               for job in json.loads(path.read_text())}
+
+    def append(self, job, tables):
+        if job in self.completed_jobs:
+            raise ValueError("duplicate static job")
+        self.pending[job] = {name: pd.DataFrame(rows).to_dict("records") for name, rows in tables.items()}
+        self.completed_jobs.add(job)
+        if len(self.pending) >= self.flush_every:
+            self.flush()
+
+    def flush(self):
+        if not self.pending:
+            return
+        token = hashlib.sha256(json.dumps(sorted(self.pending)).encode()).hexdigest()
+        path = self.directory / f"batch_{token}.json"
+        temporary = path.with_suffix(".partial")
+        temporary.write_text(json.dumps(self.pending, default=lambda value: value.item() if hasattr(value, "item") else str(value)), encoding="utf-8")
+        temporary.replace(path)
+        self.pending.clear()
+
+    def load(self, name):
+        rows = [row for path in sorted(self.directory.glob("batch_*.json"))
+                for tables in json.loads(path.read_text()).values() for row in tables.get(name, [])]
+        rows.extend(row for tables in self.pending.values() for row in tables.get(name, []))
+        return pd.DataFrame(rows)

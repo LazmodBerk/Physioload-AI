@@ -13,7 +13,7 @@ data/raw/mpi_inf_3dhp/
 data/archives/fit3d.tar.gz
 data/archives/mpi_inf_3dhp.tar
 data/raw/other/
-data/metadata/<version>/dataset_inventory.csv
+data/v1/metadata/dataset_inventory.csv
 ```
 
 MPI-INF-3DHP verisi yalnızca [resmî proje sayfasındaki](https://vcai.mpi-inf.mpg.de/3dhp-dataset/)
@@ -39,7 +39,7 @@ diskinde çıkarılır.
 varsayılan olarak silinir. Yerel çalışma kopyaları Git'e veya herkese açık
 çıktılara eklenmez; runtime sıfırlanınca yeniden hazırlanır.
 
-İşlenmiş veriler yeni ön işleme mantığında yeni bir sürüme yazılmalıdır.
+İşlenmiş veri v1 altında korunur; değişen deney girdileri yeni deney kimliğine yazılır.
 Mevcut `manifest.json` ile parametreler uyuşmazsa üzerine yazma yapılmaz.
 
 ## Gizlilik

@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
+import cv2
+from physioload.landmarks import COMMON_LANDMARKS
+from physioload.reference_projection import project_fit3d, project_mpi, finite_in_frame, FIT3D_JOINTS, MPI_JOINTS
+from physioload.terminal import tqdm
 import json
 from pathlib import Path
 from typing import Any, Mapping
@@ -40,17 +45,15 @@ def _text(value: Any) -> str:
 
 
 def _camera_record(row: pd.Series, records: Mapping[str, Any]) -> Mapping[str, Any]:
-    keys = (
-        f"{row['dataset']}::{row['subject_id']}::{row['trial_id']}::{row['camera_id']}",
-        f"{row['trial_id']}::{row['camera_id']}",
-        f"{row['dataset']}::{row['camera_id']}",
-    )
-    return next((records[key] for key in keys if isinstance(records.get(key), dict)), {})
+    key = f"{row['image_id']}::{int(row['sample_frame'])}"
+    record = records.get(key, {})
+    return record if isinstance(record, dict) else {}
 
 
 def _pose_record(row: pd.Series, records: Mapping[str, Any]) -> Mapping[str, Any]:
-    keys = (f"{row['image_id']}::{int(row['sample_frame'])}", str(row["image_id"]), str(row["trial_id"]))
-    return next((records[key] for key in keys if isinstance(records.get(key), dict)), {})
+    key = f"{row['image_id']}::{int(row['sample_frame'])}"
+    record = records.get(key, {})
+    return record if isinstance(record, dict) else {}
 
 
 def apply_validation_evidence(
@@ -69,19 +72,26 @@ def apply_validation_evidence(
     for _, row in updated.iterrows():
         camera = _camera_record(row, camera_records)
         pose = _pose_record(row, pose_records)
+        def scoped(record):
+            path = Path(_text(record.get("review_path")))
+            token = hashlib.sha256(f"{row['image_id']}::{int(row['sample_frame'])}".encode()).hexdigest()[:24]
+            return bool(record.get("reviewer") and record.get("method") and
+                        path.is_file() and path.stem == token and
+                        record.get("review_sha256") == hashlib.sha256(path.read_bytes()).hexdigest())
+        camera_ok, pose_ok = scoped(camera), scoped(pose)
         view_label = _text(camera.get("label"))
         view_evidence = _text(camera.get("view_evidence"))
         alignment_evidence = _text(camera.get("alignment_evidence"))
         overlay_evidence = _text(camera.get("fit3d_overlay_evidence"))
-        view_verified = bool(camera.get("view_verified") is True and view_evidence and view_label.lower() not in UNKNOWN)
-        aligned = bool(camera.get("rgb_alignment_verified") is True and alignment_evidence)
-        overlay = bool(camera.get("fit3d_overlay_verified") is True and overlay_evidence)
+        view_verified = bool(camera_ok and camera.get("view_verified") is True and view_evidence and view_label.lower() not in UNKNOWN)
+        aligned = bool(camera_ok and camera.get("rgb_alignment_verified") is True and alignment_evidence)
+        overlay = bool(camera_ok and camera.get("fit3d_overlay_verified") is True and overlay_evidence)
         reference_verified = aligned and (row["dataset"] != "Fit3D" or overlay)
 
         pose_label = _text(pose.get("label"))
         pose_evidence = _text(pose.get("evidence"))
         pose_verified = bool(
-            pose.get("verified") is True
+            pose_ok and pose.get("verified") is True
             and pose_evidence
             and pose_label.lower() not in UNKNOWN
             and not pose_label.lower().startswith("geometry_group")
@@ -140,6 +150,7 @@ def balanced_prevalidation_subset(
     min_poses: int = 3,
     min_views: int = 2,
     seed: int = 42,
+    reserve: int = 0,
 ) -> tuple[pd.DataFrame, dict[str, Any], pd.DataFrame]:
     """Train/validation havuzundan deterministik, katmanlı bir pilot seçer."""
 
@@ -181,10 +192,10 @@ def balanced_prevalidation_subset(
     strata = ["dataset", "subject_id", "pose_label", "view_label", "split"]
     queues = [group.index.tolist() for _, group in eligible.groupby(strata, sort=True, dropna=False)]
     chosen: list[int] = []
-    while len(chosen) < min(target, len(eligible)) and queues:
+    while len(chosen) < min(target + reserve, len(eligible)) and queues:
         next_queues = []
         for queue in queues:
-            if queue and len(chosen) < target:
+            if queue and len(chosen) < target + reserve:
                 chosen.append(queue.pop(0))
             if queue:
                 next_queues.append(queue)
@@ -193,30 +204,94 @@ def balanced_prevalidation_subset(
     return selected, _coverage(selected, target, min_subjects, min_poses, min_views), missing
 
 
-def build_evidence_templates(frames: pd.DataFrame, destination: Path, *, limit: int = 300) -> tuple[Path, Path]:
-    """İnsan incelemesi için boş şablonlar üretir; mevcut dosyaları değiştirmez."""
+def project_candidate(row, maximum_error=10.0):
+    """Recreate only the requested reference frame, never rerun the static scan."""
+    frame = int(row.sample_frame)
+    indices = np.asarray([frame])
+    if row.dataset == "Fit3D":
+        xy, _ = project_fit3d(row.reference_path, row.camera_path, indices)
+        mapping = FIT3D_JOINTS
+    else:
+        xy, error = project_mpi(row.reference_path, row.camera_path, row.camera_id, indices, maximum_error)
+        if not np.isfinite(error[0]) or error[0] > maximum_error:
+            raise ValueError("MPI projection consistency failed")
+        mapping = MPI_JOINTS
+    xy[~finite_in_frame(xy, int(row.width), int(row.height))] = np.nan
+    points = []
+    for landmark in COMMON_LANDMARKS:
+        point = xy[0, mapping[landmark]] if landmark in mapping else np.array([np.nan, np.nan])
+        points.append(dict(image_id=row.image_id, sample_frame=frame, landmark=landmark,
+                           x=float(point[0]), y=float(point[1]), observed=bool(np.isfinite(point).all())))
+    return points
 
+
+def _balanced_queue(frames, limit, seed=42):
+    pool = frames[frames.split.isin(["train", "validation"]) & frames.rgb_readable.eq(True)].copy()
+    pool["_order"] = np.random.default_rng(seed).random(len(pool))
+    pool = pool.sort_values("_order")
+    pool["_within_trial_camera"] = pool.groupby(["dataset","subject_id","trial_id","camera_id"]).cumcount()
+    pool = pool.sort_values(["_within_trial_camera","_order"])
+    groups = [list(g.index) for _, g in pool.groupby(["dataset","subject_id"], sort=True)]
+    chosen = []
+    while groups and len(chosen) < limit:
+        for group in groups:
+            if group and len(chosen) < limit:
+                chosen.append(group.pop(0))
+        groups = [g for g in groups if g]
+    return pool.loc[chosen].drop(columns=["_order","_within_trial_camera"])
+
+
+def build_evidence_templates(frames, destination, *, limit=300, maximum_error=10.0):
+    """Frame-specific RGB + overlay pairs for independent review; no auto approvals."""
     destination.mkdir(parents=True, exist_ok=True)
+    review_dir = destination / "frame_evidence"
+    review_dir.mkdir(exist_ok=True)
     camera_path = destination / "camera_view_map.template.json"
     pose_path = destination / "pose_label_map.template.json"
-    candidates = frames[frames["split"].isin(["train", "validation"])].head(limit)
-    camera_entries: dict[str, Any] = {}
-    pose_entries: dict[str, Any] = {}
-    for row in candidates.itertuples(index=False):
-        camera_key = f"{row.dataset}::{row.subject_id}::{row.trial_id}::{row.camera_id}"
-        camera_entries.setdefault(camera_key, {
-            "label": None, "view_verified": False, "view_evidence": None,
-            "deviation_deg": None, "plane_valid": None, "bilateral_comparable": None,
-            "rgb_alignment_verified": False, "alignment_evidence": None,
-            "fit3d_overlay_verified": False, "fit3d_overlay_evidence": None,
-        })
-        pose_entries[f"{row.image_id}::{int(row.sample_frame)}"] = {
-            "label": None, "verified": False, "evidence": None,
-        }
-    if not camera_path.exists():
-        camera_path.write_text(json.dumps({"views": camera_entries}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    if not pose_path.exists():
-        pose_path.write_text(json.dumps({"pose_labels": pose_entries}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    camera_entries = load_evidence_map(camera_path) if camera_path.exists() else {}
+    pose_entries = load_evidence_map(pose_path) if pose_path.exists() else {}
+    review_rows = []
+    for row in tqdm(_balanced_queue(frames, limit).itertuples(index=False), desc="02 | Kare kanıtı", unit="kare"):
+        key = f"{row.image_id}::{int(row.sample_frame)}"
+        token = hashlib.sha256(key.encode()).hexdigest()[:24]
+        path = review_dir / f"{token}.jpg"
+        try:
+            if not path.exists():
+                if row.source_kind == "video":
+                    capture = cv2.VideoCapture(row.image_path)
+                    try:
+                        capture.set(cv2.CAP_PROP_POS_FRAMES, int(row.sample_frame))
+                        ok, rgb = capture.read()
+                        if not ok or int(capture.get(cv2.CAP_PROP_POS_FRAMES)) != int(row.sample_frame)+1:
+                            raise ValueError("frame read failed")
+                    finally:
+                        capture.release()
+                else:
+                    rgb = cv2.imread(row.image_path)
+                if rgb is None or rgb.shape[:2] != (int(row.height), int(row.width)):
+                    raise ValueError("RGB resolution mismatch")
+                overlay = rgb.copy()
+                for p in project_candidate(row, maximum_error):
+                    if p["observed"]:
+                        cv2.circle(overlay, (round(p["x"]),round(p["y"])), 5, (0,255,255), -1)
+                        cv2.putText(overlay,p["landmark"],(round(p["x"])+5,round(p["y"])),cv2.FONT_HERSHEY_SIMPLEX,.35,(0,255,255),1)
+                if not cv2.imwrite(str(path), np.concatenate([rgb,overlay], axis=1)):
+                    raise OSError("review image write failed")
+            common = {"review_path": str(path), "review_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                      "reviewer": None, "method": None}
+            camera_entries.setdefault(key, {**common, "label": None, "view_verified": False,
+                "view_evidence": None, "deviation_deg": None, "plane_valid": None,
+                "bilateral_comparable": None, "rgb_alignment_verified": False,
+                "alignment_evidence": None, "fit3d_overlay_verified": False, "fit3d_overlay_evidence": None})
+            pose_entries.setdefault(key, {**common, "label": None, "verified": False, "evidence": None})
+            review_rows.append(dict(image_id=row.image_id,sample_frame=row.sample_frame,dataset=row.dataset,
+                subject_id=row.subject_id,trial_id=row.trial_id,camera_id=row.camera_id,review_path=str(path),status="review_required"))
+        except (ValueError, OSError, KeyError, IndexError, TypeError, cv2.error) as exc:
+            review_rows.append(dict(image_id=row.image_id,sample_frame=row.sample_frame,dataset=row.dataset,
+                subject_id=row.subject_id,trial_id=row.trial_id,camera_id=row.camera_id,status=str(exc)))
+    camera_path.write_text(json.dumps({"views":camera_entries},ensure_ascii=False,indent=2)+"\n")
+    pose_path.write_text(json.dumps({"pose_labels":pose_entries},ensure_ascii=False,indent=2)+"\n")
+    pd.DataFrame(review_rows).to_csv(destination/"frame_evidence_queue.csv",index=False)
     return camera_path, pose_path
 
 
@@ -226,6 +301,7 @@ class PrevalidationResult:
     coverage: pd.DataFrame
     missing_evidence: pd.DataFrame
     selection_path: Path
+    reference_path: Path
 
 
 def prepare_prevalidation(
@@ -235,6 +311,7 @@ def prepare_prevalidation(
     pose_map_path: str | Path | None,
     target: int = 150,
     seed: int = 42,
+    reserve: int = 50,
 ) -> PrevalidationResult:
     """Mevcut 02 CSV'lerinden ön doğrulama seçimini günceller."""
 
@@ -243,16 +320,43 @@ def prepare_prevalidation(
     if not frames_path.exists() or not references_path.exists():
         raise FileNotFoundError("Önce 02 çıktıları gerekli: static_frames.csv ve validated_reference_landmarks.csv")
     frames = pd.read_csv(frames_path)
-    references = pd.read_csv(references_path, usecols=KEY)
-    build_evidence_templates(frames, env.reference_review_dir)
+    if target < 150 or reserve < 0:
+        raise ValueError("scientific pilot requires at least 150 images and nonnegative reserve")
+    from physioload_env import read_manifest
+    manifest = read_manifest(env.interim_dir / "static_protocol") or {}
+    maximum_error = float(manifest.get("params", {}).get("max_projection_error_px", 10.0))
+    build_evidence_templates(frames, env.reference_review_dir, limit=int(__import__("os").environ.get("PHYSIOLOAD_REVIEW_LIMIT","300")), maximum_error=maximum_error)
+    camera_map_path = camera_map_path or env.reference_review_dir / "camera_view_map.template.json"
+    pose_map_path = pose_map_path or env.reference_review_dir / "pose_label_map.template.json"
     enriched = apply_validation_evidence(
         frames,
         load_evidence_map(camera_map_path),
         load_evidence_map(pose_map_path),
     )
+    confirmed = enriched[enriched.split.isin(["train","validation"]) & enriched.reference_verified.eq(True)
+                         & enriched.view_verified.eq(True) & enriched.pose_label_verified.eq(True)]
+    rows = []
+    failures = []
+    for row in tqdm(confirmed.itertuples(index=False), desc="02 | Doğrulanan referansları oluştur", unit="kare"):
+        try:
+            projected = project_candidate(row, maximum_error)
+            observed = {p["landmark"] for p in projected if p["observed"]}
+            triples = [("left_hip","left_knee","left_ankle"),("right_hip","right_knee","right_ankle"),
+                       ("left_shoulder","left_elbow","left_wrist"),("right_shoulder","right_elbow","right_wrist")]
+            if not any(set(triple)<=observed for triple in triples):
+                raise ValueError("no reference joint angle")
+            rows.extend(projected)
+        except (ValueError, OSError, KeyError, IndexError, TypeError, cv2.error) as exc:
+            failures.append({"image_id":row.image_id,"sample_frame":row.sample_frame,"reason":str(exc)})
+    references = pd.DataFrame(rows,columns=KEY+["landmark","x","y","observed"])
     selected, coverage, missing = balanced_prevalidation_subset(
-        enriched, references, target=target, seed=seed,
+        enriched, references, target=target, seed=seed, reserve=reserve,
     )
+    reference_path = env.processed_dir / "prevalidation_reference_landmarks.csv"
+    env.processed_dir.mkdir(parents=True,exist_ok=True)
+    env.metrics_dir.mkdir(parents=True,exist_ok=True)
+    references.merge(selected[KEY],on=KEY,how="inner",validate="many_to_one").to_csv(reference_path,index=False)
+    pd.DataFrame(failures,columns=KEY+["reason"]).to_csv(env.metrics_dir/"prevalidation_projection_failures.csv",index=False)
     env.processed_dir.mkdir(parents=True, exist_ok=True)
     env.metrics_dir.mkdir(parents=True, exist_ok=True)
     selection_path = env.processed_dir / "prevalidation_selection.csv"
@@ -261,4 +365,4 @@ def prepare_prevalidation(
     coverage_frame.to_csv(env.metrics_dir / "prevalidation_coverage.csv", index=False)
     missing.to_csv(env.metrics_dir / "prevalidation_missing_evidence.csv", index=False)
     enriched.to_csv(env.metrics_dir / "prevalidation_candidates.csv", index=False)
-    return PrevalidationResult(selected, coverage_frame, missing, selection_path)
+    return PrevalidationResult(selected, coverage_frame, missing, selection_path, reference_path)

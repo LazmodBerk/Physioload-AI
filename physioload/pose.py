@@ -58,6 +58,7 @@ class MediaPipePoseEstimator:
             cache_root.mkdir(parents=True, exist_ok=True)
             model_path = cache_root / "pose_landmarker_heavy.task"
         model_path = Path(model_path)
+        self.model_path = model_path
         if not model_path.exists():
             print(f"Downloading MediaPipe pose model -> {model_path}")
             urlretrieve(self.MODEL_URL, model_path)

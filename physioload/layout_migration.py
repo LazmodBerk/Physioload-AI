@@ -1,4 +1,4 @@
-"""Eski v1 Drive yerleşimini güvenli biçimde güncel kategori/sürüm düzenine taşır."""
+"""Eski v1 Drive yerleşimini güvenli biçimde ortak data/v1 düzenine taşır."""
 
 from __future__ import annotations
 
@@ -16,14 +16,18 @@ class MigrationRecord:
 
 
 def migration_pairs(root: Path, user: str = "berk-can", version: str = "v1") -> list[tuple[Path, Path]]:
-    legacy = root / "data" / version
-    pairs = [(legacy / category, root / "data" / category / version)
+    target = root / "data" / version
+    pairs = [(root / "data" / category / version, target / category)
              for category in ("metadata", "interim", "processed", "splits")]
     user_root = root / "users" / user
-    pairs.extend((user_root / "models" / version / category, user_root / "models" / category / version)
-                 for category in ("checkpoints", "calibrators"))
-    pairs.extend((user_root / "outputs" / version / category, user_root / "outputs" / category / version)
-                 for category in ("predictions", "metrics", "figures", "reports", "logs", "reference_review"))
+    for category in ("checkpoints", "calibrators"):
+        for source in (user_root / "models" / category / version, user_root / "models" / version / category, root / "models" / category / version):
+            pairs.append((source, target / "models" / category))
+    for category in ("predictions", "metrics", "figures", "reports", "logs", "reference_review"):
+        destination = target / "reference_review" if category == "reference_review" else target / "outputs" / category
+        for source in (user_root / "outputs" / category / version, user_root / "outputs" / version / category, root / "outputs" / category / version):
+            pairs.append((source, destination))
+    pairs.append((target / "outputs" / "reference_review", target / "reference_review"))
     return pairs
 
 

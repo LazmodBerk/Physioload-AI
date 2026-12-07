@@ -1,20 +1,10 @@
-# Google Drive Yerleşimi
+# Google Drive yerleşimi
 
-Ana klasör: [PhysioLoad_AI_Project](https://drive.google.com/drive/folders/1DLr54GatOzAOhFp_3d9VTbXrqCkr3K-4)
+# Tasarım dönemi ve v1 veri sözleşmesi
 
-```text
-PhysioLoad_AI_Project/
-├── code/
-├── data/
-│   ├── archives/{fit3d.tar.gz,mpi_inf_3dhp.tar}
-│   ├── metadata/v1/
-│   ├── interim/v1/                 statik kareler ve referanslar
-│   ├── processed/v1/
-│   └── splits/v1/
-├── users/berk-can/
-│   ├── models/{checkpoints,calibrators}/v1/
-│   └── outputs/{predictions,metrics,figures,reports,logs,reference_review}/v1/
-└── references/
-```
+Fit3D ve MPI-INF-3DHP aktif, Human3.6M erişimi bekleniyor; OpenCap yalnız yöntemsel kaynak. Ham sürüm v2. Kişi bölümü 8/4/4. Teknik ön deneme 30/5/3; bu dönemki bilimsel pilot 150 doğrulanmış RGB–referans görüntüsü, 5 kişi, 3 semantik duruş, 2 görünüm ve 3 ortak referanslı eklem göstergesi. 1000/10 ana deney ikinci döneme aittir.
 
-`PHYSIOLOAD_PROCESSED_VERSION=v1` varsayılandır. Her veri ve çıktı kategorisinin altında aynı sürüm klasörü kullanılır; `data` altında yalnız metadata, interim, processed ve splits bulunur. Ham arşiv sürümü v2 değişmez; Colab'da arşivler runtime diskinde `/content/physioload-data/data/raw/v2/<dataset>` altında çıkarılır. Human3.6M erişim sağlanana kadar kullanılmaz. Lisanslı arşivler ve inceleme görselleri Git'e eklenmez. Sürüm veya protokol değişirse her kategoride yeni sürüm dizini açılır.
+Kalıcı kök PhysioLoad_AI_Project/data/v1. Alt klasörler metadata, interim, processed, splits, reference_review, models/{checkpoints,calibrators}, outputs/{predictions,metrics,figures,reports,logs}. 03–08 aynı giriş içerik özetiyle engineering_prevalidation_<id> veya main_<id> altına yazılır. Eski dosyalar silinmez. Daha önce kategori/v1 düzenine geçilmişse scripts/migrate_v1_layout.py önce kuru çalışma, sonra --apply; farklı hedef içerikleri elle çözülmeden üzerine yazılmaz.
+
+
+Ayrıntılar: [araştırma uyumu](research-audit.md).

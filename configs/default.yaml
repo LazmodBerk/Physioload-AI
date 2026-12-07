@@ -65,5 +65,5 @@ physical_validity:
   external_moment_requires_complete_load: true
 study_targets:
   design: {images: 30, subjects: 5, poses: 3}
-  preliminary: {images: 150, subjects: 5, poses: 3, views: 2, required_this_period: true}
+  preliminary: {images: 150, subjects: 5, poses: 3, views: 2, joint_indicators: 3, required_this_period: true}
   main: {images: 1000, subjects: 10, poses: 3, joint_indicators: 3, views: 2, required_this_period: false}

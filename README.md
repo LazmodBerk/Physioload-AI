@@ -16,8 +16,7 @@ FaceQR ile aynı çalışma ilkeleri korunur:
 - Lisanslı TAR arşivleri, checkpoint'ler ve deney çıktıları Google Drive'da
   kalıcıdır. Çalışma sırasında TAR önce yerel runtime diskine kopyalanır ve ham
   veri yerelde çıkarılır; poz/ölçüm işlemleri Drive mount üzerinden yapılmaz.
-- İşlenmiş veri ve ayrımlar `data/<kategori>/<sürüm>/`; kişiye özel
-  checkpoint, metrik, şekil ve raporlar `users/<kullanıcı>/` altında sürümlenir.
+- İşlenmiş veri ve bütün deney sonuçları `data/v1` altında; pilot/main deney kimlikleri ayrı tutulur.
 - Uzun işlemler tqdm ile tamamlanan birim sayısı, hız ve tahmini kalan süreyi gösterir.
 - Colab'da Drive bağlanamazsa çalışma durur; veri veya sonuçlar geçici runtime
   diskine sessizce yazılmaz.
@@ -35,16 +34,11 @@ physioload_env.py              ortam, Drive, kullanıcı ve sürüm yönetimi
 physioload/                    yeniden kullanılabilir araştırma kodu
 configs/                       deney ve Quality Gate ayarları
 data/
-  archives/{fit3d.tar.gz,mpi_inf_3dhp.tar}  Drive'daki lisanslı arşivler
-  raw/{fit3d,mpi_inf_3dhp,other}  aktif lisanslı ham veri; Git'e girmez
-  metadata/v1/               kişi/deneme/kamera/referans envanteri
-  interim/v1/                statik adaylar ve referanslar
-  processed/v1/              işlenmiş veri
-  splits/v1/                 kişi/deneme ayrımları
-users/berk-can/
-  models/{checkpoints,calibrators}/v1/
-  outputs/{predictions,metrics,figures,reports,logs}/v1/
-  outputs/reference_review/v1/  özel RGB ve örtüşme inceleme görselleri
+  archives/{fit3d.tar.gz,mpi_inf_3dhp.tar}
+  raw/                         yerel ham cache
+  v1/{metadata,interim,processed,splits,reference_review}
+  v1/models/{checkpoints,calibrators}
+  v1/outputs/{predictions,metrics,figures,reports,logs}
 notebooks/                     deney akışı
 scripts/                       kurulum, doğrulama ve Drive paketi
 tests/                         geometrik ve kalite kapısı testleri
@@ -93,7 +87,7 @@ skorunun yerine geçmez.
 
 30 görüntü/5 kişi/3 duruş tasarım ön denemesi; bu dönem için zorunlu mühendislik
 ön doğrulaması 150 eşlenmiş görüntü/5 kişi/3 doğrulanmış semantik duruş/2
-doğrulanmış görünümdür. 1000 eşlenmiş görüntü/10 kişi/3 duruş/3 eklem
+doğrulanmış görünüm ve en az üç ortak referanslı eklem göstergesidir. 1000 eşlenmiş görüntü/10 kişi/3 duruş/3 eklem
 göstergesi/2 görünüm ana deney hedefi ikinci dönem işidir. 08 bu hedefleri ortak
 doğrulanmış referans çiftlerinden ayrı ayrı denetler; tasarım teslimini ana deney
 tamamlanmış gibi göstermez.
@@ -114,10 +108,10 @@ olarak bölünür; birleşik kişi dağılımı 8/4/4'tür.
   `{"label": "...", "verified": true, "evidence": "..."}` nesnesi. Eksik
   etiket unknown kalır; adsız geometri grupları semantik hedefe sayılmaz.
 - `PHYSIOLOAD_STUDY_MODE=engineering_design`: 03'ü 02 sonunda üretilen kanıtlı
-  150 karelik `data/processed/v1/prevalidation_selection.csv` ile sınırlar.
+  150 karelik `data/v1/processed/prevalidation_selection.csv` ile sınırlar.
   Uzun 02 taraması daha önce tamamlandıysa ortam hücresi ile 02'nin son
   "Kanıtlı ön doğrulama" hücresini çalıştırmak yeterlidir. Bu hücre kanıt
-  uydurmaz; boş JSON şablonlarını `outputs/reference_review/v1` altında üretir.
+  uydurmaz; boş JSON şablonlarını `data/v1/reference_review` altında üretir.
 - `PHYSIOLOAD_STATIC_PROTOCOL` ve `PHYSIOLOAD_QUALITY_PROTOCOL`: isteğe
   bağlı JSON ayarları. YAML notebook varsayılanlarını belgeler, otomatik
   yüklenmez. Açık geliştirme onayı ve gerekçe olmadan pilot durum korunur.
@@ -126,7 +120,7 @@ olarak bölünür; birleşik kişi dağılımı 8/4/4'tür.
   İnceleme görselleri özel runtime/Drive alanında tutulur; Git'e yüklenmez.
 - `PHYSIOLOAD_VERIFIED_LOAD_MAP`: koşullu dış yük tanımı, yalnız doğrulanmış
   fiziksel girdilerle. Eksik yükte moment reddedilir.
-- `PHYSIOLOAD_PROCESSED_VERSION`: protokol/metadata değişirse yeni sürüm seçin.
+- `PHYSIOLOAD_PROCESSED_VERSION=v1`: değişiklikleri alt deney kimliğiyle ayırın.
 - `PHYSIOLOAD_CODE_ROOT`: yerel checkout yolu; kaynak pakette
   `PHYSIOLOAD_GIT_COMMIT` gerekir.
 
@@ -137,7 +131,7 @@ python scripts/build_rich_notebooks.py
 python -m pytest -q
 ```
 
-Eski `data/v1/<kategori>` ve kullanıcıya ait eski sürüm-önce çıktı düzeni
+Eski kategori/v1 ve kullanıcıya ait sürümlü çıktı düzeni
 varsa önce kuru çalıştırma yapın. Araç farklı bir hedef dosyanın üzerine yazmaz
 ve kaynakları silmez:
 
@@ -150,7 +144,7 @@ Notebook üretici artık kanonik notebookları doğrular; eski hücreleri
 yeniden yazmaz. Temiz bir kopya için
 `python scripts/build_rich_notebooks.py --output-dir /tmp/physioload-notebooks`.
 Ön denetimin geçmesi nihai veri doğrulaması değildir. Rapor
-`users/berk-can/outputs/reports/v1/physioload_a0_a4_report.html` ve
+`data/v1/outputs/reports/<experiment_id>/physioload_a0_a4_report.html` ve
 `experiment_provenance.json`, G1–G10 CSV dosyalarını içerir.
 
 Bu proje sürümünde kullanıcı tarafından doğrulanan veri erişimi ve Drive'da
@@ -160,7 +154,7 @@ olarak yorumlanmaz.
 
 Tüm notebook'ları toplu çalıştıran `scripts/run_all_notebooks.py`, kaynak
 notebook'ları değiştirmez. Çalıştırılmış kopyaları Drive'da
-`users/<kullanıcı>/outputs/logs/<veri-surumu>/executed_notebooks/` altına yazar.
+`data/v1/outputs/logs/executed_notebooks/` altına yazar.
 
 ## Deney kaydı
 
@@ -234,8 +228,26 @@ Ayrıntılı metadata ve protokol incelemesi: [Araştırma uyum kılavuzu](docs/
 
 ## İlerleme ve yeni çıktı sürümü
 
-02, train/validation ve test medya işlerini ayrı gösterir; 03 kayıtlı checkpoint sayısından devam eder. 01 arşiv kopyası/özeti/güvenli çıkarma ve medya denetimini, 04–08 ölçüm/bozunum/karar/rapor aşamalarını gösterir. ETA geçmiş hızdan tahmindir; arşiv güvenlik taramasında toplam bilinmediğinde yalnız iş sayısı görünür. 02 için ilerleme çubuğu checkpoint değildir. Yeni `data/*/v1` ve `users/<kullanıcı>/*/v1` dizinlerine eski çıktılar yalnız yukarıdaki açık, güvenli geçiş komutuyla kopyalanır. Ham v2 cache uygunsa yeniden kullanılır. `.env.example` şablondur; aktif kernel ortamında PHYSIOLOAD_PROCESSED_VERSION=v1 olduğundan emin olun.
+02, train/validation ve test medya işlerini ayrı gösterir; 03 kayıtlı checkpoint sayısından devam eder. 01 arşiv kopyası/özeti/güvenli çıkarma ve medya denetimini, 04–08 ölçüm/bozunum/karar/rapor aşamalarını gösterir. ETA geçmiş hızdan tahmindir; arşiv güvenlik taramasında toplam bilinmediğinde yalnız iş sayısı görünür. 02 imzalı medya işi checkpoint'leri kullanır. Yeni `data/v1` ve `data/v1/outputs` dizinlerine eski çıktılar yalnız yukarıdaki açık, güvenli geçiş komutuyla kopyalanır. Ham v2 cache uygunsa yeniden kullanılır. `.env.example` şablondur; aktif kernel ortamında PHYSIOLOAD_PROCESSED_VERSION=v1 olduğundan emin olun.
 
 ### Terminal biçiminde çıktı
 
 Notebook ilerleme çubukları `physioload.terminal` üzerinden ASCII metin olarak gösterilir; Jupyter widget'ı kullanılmaz. Notebook çıktısında 5 saniye veya daha seyrek güncellemeler yeni satır olarak yazılır; gerçek terminalde aynı satır yenilenir. `rsync --progress` çıktı akışı doğrudan notebook stdout'una aktarılır (aktarılan boyut, yüzde, hız ve ETA). Özet sonuçlar, veri envanteri ve değerlendirmeler Jupyter/Pandas tabloları olarak gösterilir; yalnız ilerleme ve işlem günlükleri terminal metnidir. CSV/HTML/PNG dosyaları kullanıcı çıktı ağacına yazılır.
+
+## Güncel ön doğrulama
+
+# Tasarım dönemi ve v1 veri sözleşmesi
+
+Fit3D ve MPI-INF-3DHP aktif, Human3.6M erişimi bekleniyor; OpenCap yalnız yöntemsel kaynak. Ham sürüm v2. Kişi bölümü 8/4/4. Teknik ön deneme 30/5/3; bu dönemki bilimsel pilot 150 doğrulanmış RGB–referans görüntüsü, 5 kişi, 3 semantik duruş, 2 görünüm ve 3 ortak referanslı eklem göstergesi. 1000/10 ana deney ikinci döneme aittir.
+
+Kalıcı kök PhysioLoad_AI_Project/data/v1. Alt klasörler metadata, interim, processed, splits, reference_review, models/{checkpoints,calibrators}, outputs/{predictions,metrics,figures,reports,logs}. 03–08 aynı giriş içerik özetiyle engineering_prevalidation_<id> veya main_<id> altına yazılır. Eski dosyalar silinmez. Daha önce kategori/v1 düzenine geçilmişse scripts/migrate_v1_layout.py önce kuru çalışma, sonra --apply; farklı hedef içerikleri elle çözülmeden üzerine yazılmaz.
+
+## Önceki 02 çalışmasını kullanma
+1. Ham v2 runtime cache erişilebilir olmalı (gerekiyorsa 01'i çalıştır).
+2. Mevcut data/v1/interim/static_frames.csv ve validated_reference_landmarks.csv varsa 02'nin yalnız ortam ve son kanıtlı ön doğrulama hücresini çalıştır.
+3. data/v1/reference_review/frame_evidence_queue.csv ve frame_evidence/*.jpg incelenir. Her JPG sol tarafta RGB, sağda referans overlay. JSON şablonları kare anahtarına özgüdür; reviewer, method, review_path, review_sha256, gerçek açıklama ve ilgili doğrulama alanları doldurulmadan kayıt sayılmaz. Kamera görünümü ve düzlem bilgisi ham RGB/kamera metadatasına dayanmalı, referans koordinatları karar girdisi olmamalı. Semantik duruş etiketleri gerçek duruşlara dayanır. Onaylanamayan kayıtları false bırak.
+4. Şablonların kopyalarını kullanabilir veya doğrudan doldurabilirsin; PHYSIOLOAD_CAMERA_VIEW_MAP ve PHYSIOLOAD_POSE_LABEL_MAP ile yolları ver. Yeniden yalnız son hücreyi çalıştır. Fit3D dahil doğrulanmış adayların seçilen referans koordinatları yeniden üretilir; başarılı ve başarısız kayıtlar ayrı CSV olur. Review limit daha fazla aday gerekirse artırılır. 150 hedefi + önceden belirlenen 50 rezerv hata değerlerine bakılmadan seçilir.
+5. prevalidation_coverage.csv hedef karşılanmışsa 03–08 çalıştır. Model başarısızlıkları gizlenmez; 08 en az üç ortak açı ve geçerli kapsamı yeniden kontrol eder. 02 ağır tarama yeniden gerektiğinde imzalı çoklu tablo checkpoint'i kullanılır; önceki tarama sonuçlarını silme. Onaysız statik eşikler fixed_pilot kalır; pilot bağımsız test değildir.
+6. 08 G1–G10 tasarım/teknik/deney kanıtı ayrımını, H1–H6 ve AS/HP raporlarını üretir. Sentetik test gerçek biyomekanik doğruluk değildir. Ana deney için geliştirmede gerekçeli statik ve kalite protokolü kilidi gerekir; final bağımsız test ancak bu koşullarda raporlanır.
+
+İlerleme terminal ASCII, sonuç tabloları Jupyter/Pandas. Lisanslı görüntüler ve kanıt dosyaları Git'e eklenmez. 
