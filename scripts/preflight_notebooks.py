@@ -1,4 +1,4 @@
-"""Validate the external inputs for the v5 static research notebooks."""
+"""Validate the external inputs for the v1 static research notebooks."""
 from __future__ import annotations
 
 import json
@@ -123,9 +123,13 @@ def main() -> None:
         raise RuntimeError("Geçerli kaynak Git commit kaydı gerekli")
     print("Ön denetim tamamlandı; veri uygunluğu henüz doğrulanmış değildir.")
     print("Sürüm:", version, "Git:", configured or actual)
-    print("Kamera kaydı:", len(views), "Duruş kaydı:", len(poses))
-    if not views or not poses or not static["confirmed_on_development"] or not quality["confirmed_on_development"]:
-        print("Pilot çalışma: eksik metadata ve onaysız protokoller nihai sonuç olarak sunulamaz.")
+    print("Kamera override kaydı:", len(views), "Semantik duruş override kaydı:", len(poses))
+    if not views:
+        print("Kamera görünümü gerçek kamera kimliğinden etiketlenecek; açı/düzlem bilinmeyen kalır.")
+    if not poses:
+        print("Üç adsız duruş grubu yalnız train referans geometrisinden öğrenilecek.")
+    if not static["confirmed_on_development"] or not quality["confirmed_on_development"]:
+        print("Başlangıç protokolleri pilot durumunda; 02 ve 06 geliştirme kanıtı yeterliyse otomatik kilitler.")
 
 
 if __name__ == "__main__":

@@ -10,6 +10,10 @@ Tek RGB görüntüsünde landmark konum hatalarının farklı statik biyomekanik
 1. Fit3D ve MPI-INF-3DHP erişim, lisans, kamera ve referans uygunluğunu doğrula.
    Human3.6M erişim izni alınana kadar deney kapsamı dışındadır ve hiçbir
    sonuçta kullanılmış gibi gösterilmez.
+   Doğrulanmış görünüm adı yoksa veri setinin gerçek kamera kimliği kategorik
+   görünüm etiketi olarak tutulur; kamera açısı veya ölçüm düzlemi uydurulmaz.
+   Semantik duruş etiketi yoksa üç adsız 2B geometri grubu yalnız train
+   referanslarından öğrenilir ve merkezleri validation/test için dondurulur.
 2. MediaPipe ile RTMPose modellerini aynı görüntüler ve ortak landmark şemasıyla
    karşılaştır.
 3. Referans 3B noktaları ilgili kamera düzlemine izdüşürerek eşdeğer 2B
@@ -21,10 +25,11 @@ Tek RGB görüntüsünde landmark konum hatalarının farklı statik biyomekanik
 7. A0–A4 aşamalarını aynı veri ayrımlarında değerlendir.
 
 Statik görüntü hazırlamada çalışma süresini sınırlamak için her veri seti ve
-split içinde kişiler round-robin dolaşılarak sabit seed ile en fazla 100 medya
-işi seçilir. Her video veya görüntü dizisinden, alt hareket çeyreği içinde
-zamansal yayılımı koruyan en fazla üç kare alınır. Bu sınırlar test sonucuna
-bakarak değiştirilmez; kullanılan değerler nihai raporun köken bilgisine yazılır.
+split içinde kişiler round-robin dolaşılarak sabit seed ile en fazla 150 medya
+işi seçilir. Her video veya görüntü dizisinden, önceden tanımlı düşük-hareket
+koşullarını geçen aralıklardan en fazla 16 temsilci alınır. Bu sınırlar test
+sonucuna bakarak değiştirilmez; kullanılan değerler nihai raporun köken
+bilgisine yazılır.
 Asgari 5 kişi, 30 görüntü ve 3 geometri grubu koşulu ayrıca doğrulanır.
 
 ## Birincil ölçütler

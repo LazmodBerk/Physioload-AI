@@ -1,5 +1,5 @@
 {
-  "_description": "Ölçüm düzlemine ilişkin doğrulanmış kamera metadatası. Örnek yer tutucuları gerçek ölçüm değildir. Veri yoksa harita vermeyin; bilinmeyen koşullar bilinmeyen kalır.",
+  "_description": "Ölçüm düzlemine ilişkin isteğe bağlı doğrulanmış kamera metadatası. Harita yoksa kamera kimliği yalnız kategorik görünüm etiketi olur; açı/düzlem türetilmez. Örnek yer tutucuları gerçek ölçüm değildir.",
   "_key_format": "<dataset>::<camera_id> veya <dataset>::<subject>::<trial>::<camera_id>",
   "_examples_only_do_not_use_as_measurements": {
     "Fit3D::<camera_id>": {

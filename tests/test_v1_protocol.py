@@ -19,7 +19,7 @@ def load_script(name):
 
 def test_notebooks_and_default_version_agree():
     config = yaml.safe_load((ROOT / "configs/default.yaml").read_text())
-    assert config["project"]["processed_version"] == DEFAULT_VERSION == "v5_static_research"
+    assert config["project"]["processed_version"] == DEFAULT_VERSION == "v1"
     assert config["data"]["datasets"] == ["fit3d", "mpi_inf_3dhp"]
     script = load_script("build_rich_notebooks")
     script.build_and_save()

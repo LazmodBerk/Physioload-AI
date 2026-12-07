@@ -73,10 +73,10 @@ biçimde `/content/physioload-data/data/raw/v2` altında açılır ve sonraki
 notebooklar yalnız bu yerel açılmış veriyi kullanır. Colab'da başarılı çıkarma
 sonrasında geçici TAR'lar varsayılan olarak silinir; çıkarılmış veri runtime
 boyunca yeniden kullanılır.
-Ham arşiv sürümü `v2`, işlenmiş veri sürümü `v5_static_research`'tür.
+Ham arşiv sürümü `v2`, işlenmiş veri sürümü `v1`'tür.
 02, veri seti/split başına en fazla 150 medya işi ve iş başına en fazla
 16 statik aralık temsilcisi seçer. Bu üst sınırlar hedeflerin karşılandığı
-anlamına gelmez. 03, poz sonuçlarını 100 işlik checkpoint gruplarında kaydeder.
+anlamına gelmez. 03, poz sonuçlarını varsayılan 10 işlik checkpoint gruplarında kaydeder.
 
 ### Araştırma protokolü
 
@@ -86,7 +86,7 @@ kilitli eşik kararını değerlendirir. A0–A3 mevcut özelliklerin ortalamas�
 kullanır; eksik görünürlük puanı uydurulmaz. 05, 0.001/0.002/0.004 görüntü
 köşegeni oranlarında x/y ve ± bozunum uygular; Monte Carlo ana deney değildir.
 Zamansal medyan yalnız `PHYSIOLOAD_RUN_TEMPORAL_AUX=1` ile ayrı alt deneydir.
-Logistic regression eski yardımcı deney desteği olarak kalır, v5 ana risk
+Logistic regression eski yardımcı deney desteği olarak kalır, v1 ana risk
 skorunun yerine geçmez.
 
 30 görüntü/5 kişi/3 duruş tasarım ön denemesi; 150 eşlenmiş görüntü/5 kişi
@@ -100,14 +100,16 @@ Kişi bazlı ayrım her veri setinde korunur. Test üzerinde eşik seçilmez.
 - `PHYSIOLOAD_STAGE_AND_EXTRACT=1`: yerel ilk çıkarma için.
 - `PHYSIOLOAD_CAMERA_VIEW_MAP`: isteğe bağlı doğrulanmış kamera JSON'u; sayısal
   derece veya `label, deviation_deg, plane_valid, bilateral_comparable,
-  fit3d_overlay_verified, fps` alanlarını içeren nesneler. Eksik bilgi bilinmeyen
-  kalır; doğrulanmamış fiziksel hesap üretilmez.
+  fit3d_overlay_verified, fps` alanlarını içeren nesneler. Harita yoksa gerçek
+  kamera kimliği kategorik görünüm etiketi olur; açı/düzlem uydurulmaz.
 - `PHYSIOLOAD_POSE_LABEL_MAP`: isteğe bağlı gerçek deneme/görüntü/kare
-  etiketleri. Eksik etiketler unknown kalır, otomatik semantik etiket uydurulmaz.
+  etiketleri. Eksik etiketler yalnız train referans geometrisinde öğrenilen üç
+  adsız gruba atanır; bunlar semantik veya klinik duruş sınıfı değildir.
 - `PHYSIOLOAD_STATIC_PROTOCOL` ve `PHYSIOLOAD_QUALITY_PROTOCOL`: 02 ve 06 için
   isteğe bağlı JSON ayarları. `configs/default.yaml` notebook varsayılanlarının
   belgesidir; notebooklar YAML'dan otomatik yüklemez. Onay bayrağı varsayılan
-  false olup gerçek geliştirme doğrulaması ve gerekçe olmadan true yapılmamalıdır.
+  false başlar. 02 ve 06 yalnız train/validation kapsamı yeterliyse kilidi
+  otomatik açar; test eşik seçimine katılmaz.
 - `PHYSIOLOAD_VERIFIED_LOAD_MAP`: koşullu dış yük tanımı, yalnız doğrulanmış
   fiziksel girdilerle. Eksik yükte moment reddedilir.
 - `PHYSIOLOAD_PROCESSED_VERSION`: protokol/metadata değişirse yeni sürüm seçin.
@@ -120,7 +122,7 @@ python scripts/build_rich_notebooks.py
 python -m pytest -q
 ```
 
-Notebook üretici artık kanonik notebookları doğrular; eski v4 hücrelerini
+Notebook üretici artık kanonik notebookları doğrular; eski hücreleri
 yeniden yazmaz. Temiz bir kopya için
 `python scripts/build_rich_notebooks.py --output-dir /tmp/physioload-notebooks`.
 Ön denetimin geçmesi nihai veri doğrulaması değildir. Rapor
@@ -138,7 +140,7 @@ notebook'ları değiştirmez. Çalıştırılmış kopyaları Drive'da
 
 ## Deney kaydı
 
-Aşağıdaki bağımsız yardımcı örnek, ana v5 notebook akışının parçası değildir; örnek metrik gerçek deney sonucu değildir.
+Aşağıdaki bağımsız yardımcı örnek, ana v1 notebook akışının parçası değildir; örnek metrik gerçek deney sonucu değildir.
 
 ```python
 from physioload.experiment import start_run

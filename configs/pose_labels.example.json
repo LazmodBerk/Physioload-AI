@@ -1,5 +1,5 @@
 {
-  "_description": "Doğrulanmış semantik statik duruş etiketleri; bilinmeyen etiketler unknown kalır. Örnek anahtarları veri değildir.",
+  "_description": "İsteğe bağlı doğrulanmış semantik statik duruş etiketleri. Eşleme yoksa 02, yalnız train referans geometrisinden üç adsız grup öğrenir. Örnek anahtarları veri değildir.",
   "_key_format": "image_id, trial_id veya image_id::sample_frame",
   "_target_distinct_labels": 3,
   "_examples_only_do_not_use_as_measurements": {

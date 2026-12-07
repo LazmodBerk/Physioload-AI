@@ -1,8 +1,8 @@
-# Reference settings for the v5 notebooks. JSON overrides are read by 02 and 06.
+# Reference settings for the v1 notebooks. JSON overrides are read by 02 and 06.
 project:
   name: PhysioLoad AI
   seed: 42
-  processed_version: v5_static_research
+  processed_version: v1
 data:
   datasets: [fit3d, mpi_inf_3dhp]
   unavailable_datasets: [human36m]
@@ -16,6 +16,8 @@ data:
   train_fraction: 0.70
   validation_fraction: 0.15
   test_fraction: 0.15
+  automatic_pose_groups: 3
+  camera_id_is_view_label: true
 static_protocol:
   stride: 5
   minimum_duration_s: 0.20
@@ -26,7 +28,7 @@ static_protocol:
   max_frames_per_job: 16
   mpi_image_index_base: 1
   confirmed_on_development: false
-  justification: "Geçici pilot değerleri; geliştirme verisiyle gerekçelendirilecek."
+  justification: "Ön kayıtlı düşük-hareket sınırları; nihai kilit yalnız train/validation kapsamıyla verilir."
 pose:
   backends: [mediapipe, rtmpose]
   common_schema: physioload_17

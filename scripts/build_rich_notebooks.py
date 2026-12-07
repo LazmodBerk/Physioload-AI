@@ -1,4 +1,4 @@
-"""Validate/export the canonical v5 notebooks without regenerating legacy cells.
+"""Validate/export the canonical v1 notebooks without regenerating legacy cells.
 
 The notebooks under notebooks/ are the source of truth. Use --output-dir to
 export clean copies; --source-ref restores from an explicit Git revision.
@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NB_DIR = ROOT / "notebooks"
-VERSION = "v5_static_research"
+VERSION = "v1"
 NOTEBOOKS = (
     "00_environment_check", "01_dataset_inventory", "02_static_frame_selection",
     "03_pose_model_benchmark", "04_biomechanics", "05_uncertainty_propagation",
