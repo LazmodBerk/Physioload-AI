@@ -1,0 +1,77 @@
+import hashlib
+import json
+
+import pandas as pd
+import pytest
+
+from physioload.reference_review import ReviewSession
+
+
+@pytest.fixture
+def review(tmp_path):
+    directory = tmp_path / "reference_review"
+    (directory / "frame_evidence").mkdir(parents=True)
+    image_id = "Fit3D::example.mp4"
+    key = image_id + "::42"
+    token = hashlib.sha256(key.encode()).hexdigest()[:24]
+    path = directory / "frame_evidence" / (token + ".jpg")
+    path.write_bytes(b"synthetic fixture only")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    pd.DataFrame([dict(image_id=image_id, sample_frame=42, dataset="Fit3D",
+                       subject_id="Fit3D::s01", trial_id="test_fixture", camera_id="cam",
+                       review_path=str(path), status="review_required")]).to_csv(directory / "frame_evidence_queue.csv", index=False)
+    template = {key: {"review_sha256": digest}}
+    (directory / "camera_view_map.template.json").write_text(json.dumps({"views": template}))
+    (directory / "pose_label_map.template.json").write_text(json.dumps({"pose_labels": template}))
+    return directory, key, path
+
+
+def choices(**override):
+    return {**dict(reviewer="synthetic reviewer", alignment="yes", visibility="yes",
+                   pose="standing", view="front", plane="yes", bilateral="yes",
+                   notes="synthetic unit test only"), **override}
+
+
+def test_resume_and_export_without_fabricating_degrees(review):
+    directory, key, path = review
+    session = ReviewSession(directory)
+    assert session.summary()["reviewed"] == 0
+    session.save(key, **choices())
+    restored = ReviewSession(directory)
+    assert restored.summary()["eligible_review"] == 1
+    assert restored.summary()["with_view_deviation"] == 0
+    camera, pose = restored.export()
+    a = json.loads(camera.read_text())["views"][key]
+    b = json.loads(pose.read_text())["pose_labels"][key]
+    assert a["fit3d_overlay_verified"] and a["rgb_alignment_verified"] and b["verified"]
+    assert a["deviation_deg"] is None
+    assert a["review_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_rejection_never_becomes_approval(review):
+    directory, key, _ = review
+    session = ReviewSession(directory)
+    session.save(key, **choices(alignment="no", visibility="unknown", plane="unknown", bilateral="no"))
+    assert session.summary()["eligible_review"] == 0
+    camera, pose = session.export()
+    assert not json.loads(camera.read_text())["views"][key]["rgb_alignment_verified"]
+    assert not json.loads(pose.read_text())["pose_labels"][key]["verified"]
+
+
+def test_missing_notes_and_changed_hash_are_blocked(review):
+    directory, key, path = review
+    session = ReviewSession(directory)
+    with pytest.raises(ValueError):
+        session.save(key, **choices(notes=""))
+    with pytest.raises(ValueError):
+        session.save(key, **choices(deviation="20", deviation_basis=""))
+    session.save(key, **choices())
+    path.write_bytes(b"changed")
+    with pytest.raises(ValueError):
+        session.export()
+
+
+def test_unjustified_bilateral_is_blocked(review):
+    directory, key, _ = review
+    with pytest.raises(ValueError):
+        ReviewSession(directory).save(key, **choices(plane="unknown"))

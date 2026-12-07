@@ -325,7 +325,16 @@ def prepare_prevalidation(
     from physioload_env import read_manifest
     manifest = read_manifest(env.interim_dir / "static_protocol") or {}
     maximum_error = float(manifest.get("params", {}).get("max_projection_error_px", 10.0))
-    build_evidence_templates(frames, env.reference_review_dir, limit=int(__import__("os").environ.get("PHYSIOLOAD_REVIEW_LIMIT","300")), maximum_error=maximum_error)
+    queue_path = env.reference_review_dir / "frame_evidence_queue.csv"
+    review_limit = int(__import__("os").environ.get("PHYSIOLOAD_REVIEW_LIMIT", "300"))
+    if queue_path.is_file():
+        review_limit = max(review_limit, len(pd.read_csv(queue_path)))
+    build_evidence_templates(frames, env.reference_review_dir, limit=review_limit, maximum_error=maximum_error)
+    # When 02a has an actual manual journal, regenerate both maps from the
+    # authoritative decisions instead of silently reverting to blank templates.
+    if not camera_map_path and not pose_map_path and (env.reference_review_dir / "manual_review_journal.json").is_file():
+        from physioload.reference_review import ReviewSession
+        camera_map_path, pose_map_path = ReviewSession(env.reference_review_dir).export()
     camera_map_path = camera_map_path or env.reference_review_dir / "camera_view_map.template.json"
     pose_map_path = pose_map_path or env.reference_review_dir / "pose_label_map.template.json"
     enriched = apply_validation_evidence(

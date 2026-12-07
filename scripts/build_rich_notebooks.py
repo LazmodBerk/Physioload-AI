@@ -22,6 +22,9 @@ NOTEBOOKS = (
 )
 
 
+AUXILIARY_NOTEBOOKS = ("02a_reference_validation",)
+
+
 def load_notebook(name: str, source_ref: str | None = None) -> dict:
     relative = f"notebooks/{name}.ipynb"
     if source_ref:
@@ -52,16 +55,21 @@ def validate_notebook(name: str, notebook: dict) -> dict:
 def build_and_save(output_dir: Path | None = None, source_ref: str | None = None) -> None:
     notebooks = {name: validate_notebook(name, load_notebook(name, source_ref))
                  for name in NOTEBOOKS}
+    auxiliary = {name: validate_notebook(name, load_notebook(name, source_ref))
+                 for name in AUXILIARY_NOTEBOOKS
+                 if not source_ref or subprocess.run(["git", "cat-file", "-e", f"{source_ref}:notebooks/{name}.ipynb"], cwd=ROOT, capture_output=True).returncode == 0}
     if output_dir is not None:
         output_dir = output_dir.resolve()
         if output_dir == NB_DIR.resolve():
             raise ValueError("Export to a separate directory; canonical notebooks are not overwritten.")
         output_dir.mkdir(parents=True, exist_ok=True)
-        for name, notebook in notebooks.items():
+        for name, notebook in {**notebooks, **auxiliary}.items():
             (output_dir / f"{name}.ipynb").write_text(
                 json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
             )
     print(f"{len(notebooks)} {VERSION} notebooks validated.")
+    if auxiliary:
+        print(f"{len(auxiliary)} manual reference-review helper notebook validated.")
 
 
 if __name__ == "__main__":

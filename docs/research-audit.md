@@ -15,3 +15,7 @@ Kalıcı veri kategorileri `PhysioLoad_AI_Project/data/{metadata,interim,process
 İlerleme terminal ASCII, sonuç tabloları Jupyter/Pandas. Lisanslı görüntüler ve kanıt dosyaları Git'e eklenmez. 
 
 Statik tarama checkpoint ve geçmişi `data/interim/v1/` altında; poz çıkarım checkpoint'leri `users/berk-can/models/checkpoints/v1/<experiment_id>/pose_checkpoint/` altında. Taşınan kanıt JSON dosyalarındaki eski mutlak review_path değerleri kaynak silinmeden çalışabilir; kaynak silinecekse inceleme yolunu ve dosya özetini doğrulayın. Ham arşiv ve runtime v2 cache değişmez.
+
+### Manuel inceleme paneli
+
+02a yardımcı notebooku, mevcut inceleme görsellerini kullanarak kare bazında kararları Drive'da saklar. Ön doğrulamayı son hücresinden oluşturur; uzun 02 taraması tekrarlanmaz. [Kullanım ve sınırlamalar](reference-review.md).
