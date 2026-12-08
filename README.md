@@ -267,3 +267,12 @@ Fit3D J25 alt uzuv indeksleri anatomik sol 1–3, sağ 4–6 olarak düzeltildi;
 ### MPI alt uzuv düzeltmesi ve hızlı pilot yenileme (anatomical_lr_r3)
 
 MPI TRAIN 28 anatomik sol kalça/diz/ayak bileği 18/19/20, sağ 23/24/25. Fit3D r2 eşlemesi korunur. r2 tasarım modu için tam 02 tekrarına gerek yok: güncel 02a ilk kod hücresi (bootstrap) ve ardından `refresh_pilot_references` hücresi. Statik adayların kimlikleri korunur; r2 referans CSV'leri `_history/reference_mapping/fit3d_lr_r2` altında yedeklenir. MPI etiketleri değiştirilir, yeni MPI RGB/overlay kanıtları üretilir; aynı hash'e sahip Fit3D görselleri kopyalanabilir. Eski onaylar aktarılmaz. Ham v2 önbelleği eksikse 01 ile geri yükleyin. Ana çalışma için tam 02 gerekir. Yeni `anatomical_lr_r3` klasöründe inceleme yapılır. 150 ana + 50 rezerv ayrı CSV ve referans dosyalarında tutulur; `prevalidation_selection.csv` yalnız ana seti içerir, `prevalidation_reserve.csv` ve `prevalidation_reserve_reference_landmarks.csv` rezervdir. `target_met` iki veri seti, kapsama ve rezerv koşullarını gerektirir. Yeni MPI görsellerinde anatomik eşleme yeniden görsel kontrol edilmelidir.
+
+
+### Referans destekli kamera geometrisi — mühendislik ön deneyi
+
+Mevcut inceleme kayıtlarını silmeden, 02a'nın ilk ortam hücresini ve son seçim hücresini yeniden çalıştırın (mevcut ham veri önbelleği ve v1 seçim kayıtları korunmalıdır). Ham önbellek yoksa önce 01 ile geri yükleyin. 02'nin tam video taramasını, 02a'nın referans yenileme ve manuel inceleme hücrelerini yeniden çalıştırmak gerekmez.
+
+Yeni seçim tablosunda `view_deviation_source`, `view_deviation_basis` ve `view_deviation_deg` izlenir. Elle girilmiş doğrulanabilir açılar önceliklidir; eksik açılar yalnız `engineering_design` kapsamında, doğrulanmış 3B omuz/kalça geometrisinden hesaplanabilir. Bu açı bir gövde düzlemi yaklaşımıdır; ekleme özgü açı veya tek RGB ile bağımsız kestirim değildir. Belirsiz geometri eksik kalır. `session.summary()` elle kaydedilen açıları sayar; son kapsama tablosu hesaplanan açıları da içerir. `prevalidation_view_geometry_audit.csv` hesaplama kökenini ve hatalarını kaydeder.
+
+Seçim CSV'si değiştiğinden deney kimliği değişebilir; 03–08'i güncel girdilerle sırayla yeniden çalıştırın. Eski deney çıktılarını yeni kimlikle karıştırmayın. Referans destekli B bileşeni, A3/A4 kararları ve raporlar yalnız teknik pilot kapsamındadır; bağımsız test veya doğrulanmış eşik kalibrasyonu olarak sunulamaz. Ana deneyde bağımsız kamera/düzlem bilgisi gerekir. Fiziksel olarak hesaplanamayan ölçümler reddedilmeye devam eder.
