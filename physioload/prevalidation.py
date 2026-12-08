@@ -8,7 +8,7 @@ import cv2
 from physioload.landmarks import COMMON_LANDMARKS
 from physioload.reference_projection import project_fit3d, project_mpi, finite_in_frame, FIT3D_JOINTS, MPI_JOINTS, REFERENCE_MAPPING_REVISION
 from physioload.terminal import tqdm
-from physioload.view_geometry import REFERENCE_VIEW_SOURCE, VIEW_BASIS, reference_torso_view_deviation
+from physioload.risk_profiles import independent_view_risk
 import json
 from pathlib import Path
 from typing import Any, Mapping
@@ -89,19 +89,12 @@ def apply_validation_evidence(
         overlay = bool(camera_ok and camera.get("fit3d_overlay_verified") is True and overlay_evidence)
         reference_verified = aligned and (row["dataset"] != "Fit3D" or overlay)
 
-        # Preserve only traceable, finite reviewed angle metadata.
-        try:
-            deviation = float(camera.get("deviation_deg"))
-        except (TypeError, ValueError):
-            deviation = np.nan
-        deviation_basis = _text(camera.get("deviation_basis"))
-        if not (view_verified and deviation_basis and np.isfinite(deviation)
-                and 0 <= deviation <= 180):
-            deviation = np.nan
-            deviation_basis = ""
-        deviation_source = (
-            REFERENCE_VIEW_SOURCE if deviation_basis == VIEW_BASIS else "reviewed_metadata"
-        ) if np.isfinite(deviation) else "unavailable"
+        # Old overlay review is alignment evidence, not independent angle evidence.
+        # Numerical view data are accepted only from the separate RGB-only
+        # geometry review below.
+        deviation = np.nan
+        deviation_basis = ""
+        deviation_source = "unavailable"
 
         pose_label = _text(pose.get("label"))
         pose_evidence = _text(pose.get("evidence"))
@@ -120,7 +113,10 @@ def apply_validation_evidence(
                 "view_deviation_basis": deviation_basis,
                 "view_deviation_source": deviation_source,
                 "plane_valid": camera.get("plane_valid") if view_verified else False,
-                "bilateral_comparable": camera.get("bilateral_comparable") if view_verified else False,
+                "bilateral_legacy_review": bool(view_verified and camera.get("bilateral_comparable") is True),
+                "bilateral_comparable": False,
+                "bilateral_review_status": "unreviewed",
+                "bilateral_review_evidence": "",
                 "rgb_alignment_verified": aligned,
                 "alignment_evidence": alignment_evidence if aligned else "",
                 "fit3d_overlay_verified": overlay if row["dataset"] == "Fit3D" else False,
@@ -363,17 +359,32 @@ def prepare_prevalidation(
         return {k: v for k, v in records.items() if isinstance(v, dict)
                 and Path(str(v.get("review_path") or ".")).resolve().parent == root}
     enriched = apply_validation_evidence(frames, current_records(camera_map_path), current_records(pose_map_path))
+    # Independently reviewed geometry is joined by the same hash-verified frame
+    # identity; neither reference landmarks nor reference errors enter risk.
+    from physioload.reference_review import ReviewSession
+    from physioload.independent_geometry_review import load_geometry_records, REVIEW_FILENAME
+    geometry = {}
+    if (env.reference_review_dir / REVIEW_FILENAME).is_file():
+        geometry = load_geometry_records(ReviewSession(env.reference_review_dir))
+    for index, row in enriched.iterrows():
+        record = geometry.get(f"{row.image_id}::{int(row.sample_frame)}")
+        if not record or not bool(row.view_verified):
+            continue
+        enriched.loc[index, "bilateral_review_status"] = record["bilateral"]
+        enriched.loc[index, "bilateral_review_evidence"] = record["notes"]
+        enriched.loc[index, "bilateral_comparable"] = (
+            record["bilateral"] == "yes" and bool(row.plane_valid))
+        degree, source, basis = (record.get("deviation_deg"), record.get("deviation_source"),
+                                 record.get("deviation_basis"))
+        if np.isfinite(independent_view_risk(degree, source, basis)):
+            enriched.loc[index, "view_deviation_deg"] = float(degree)
+            enriched.loc[index, "view_deviation_source"] = source
+            enriched.loc[index, "view_deviation_basis"] = basis
     confirmed = enriched[enriched.split.isin(["train","validation"]) & enriched.reference_verified.eq(True)
                          & enriched.view_verified.eq(True) & enriched.pose_label_verified.eq(True)]
     rows = []
     failures = []
     view_geometry_audit = []
-    # Reference-derived view geometry is a controlled engineering diagnostic,
-    # not a deployable RGB-only input or evidence of independent performance.
-    engineering = __import__("os").environ.get("PHYSIOLOAD_STUDY_MODE", "engineering_design").strip().lower() == "engineering_design"
-    enriched["view_deviation_error"] = ""
-    index_by_key = {(row.image_id, int(row.sample_frame)): i
-                    for i, row in enriched.iterrows()}
     for row in tqdm(confirmed.itertuples(index=False), desc="02 | Doğrulanan referansları oluştur", unit="kare"):
         try:
             projected = project_candidate(row, maximum_error)
@@ -383,25 +394,14 @@ def prepare_prevalidation(
             if not any(set(triple)<=observed for triple in triples):
                 raise ValueError("no reference joint angle")
             rows.extend(projected)
-            index = index_by_key[(row.image_id, int(row.sample_frame))]
-            if engineering and not np.isfinite(row.view_deviation_deg):
-                try:
-                    torso = {"left_shoulder", "right_shoulder", "left_hip", "right_hip"}
-                    if not torso <= observed:
-                        raise ValueError("reference_torso_not_visible_in_frame")
-                    deviation = reference_torso_view_deviation(row)
-                    enriched.loc[index, "view_deviation_deg"] = deviation
-                    enriched.loc[index, "view_deviation_source"] = REFERENCE_VIEW_SOURCE
-                    enriched.loc[index, "view_deviation_basis"] = VIEW_BASIS
-                except (ValueError, OSError, KeyError, IndexError, TypeError, cv2.error) as exc:
-                    enriched.loc[index, "view_deviation_error"] = str(exc)
             view_geometry_audit.append({
                 "image_id": row.image_id, "sample_frame": row.sample_frame,
                 "dataset": row.dataset, "view_label": row.view_label,
-                "view_deviation_deg": enriched.loc[index, "view_deviation_deg"],
-                "view_deviation_source": enriched.loc[index, "view_deviation_source"],
-                "view_deviation_basis": enriched.loc[index, "view_deviation_basis"],
-                "view_deviation_error": enriched.loc[index, "view_deviation_error"],
+                "view_deviation_deg": row.view_deviation_deg,
+                "view_deviation_source": row.view_deviation_source,
+                "view_deviation_basis": row.view_deviation_basis,
+                "bilateral_review_status": row.bilateral_review_status,
+                "bilateral_comparable": row.bilateral_comparable,
             })
         except (ValueError, OSError, KeyError, IndexError, TypeError, cv2.error) as exc:
             failures.append({"image_id":row.image_id,"sample_frame":row.sample_frame,"reason":str(exc)})
@@ -417,7 +417,11 @@ def prepare_prevalidation(
     coverage["reserve_met"] = bool(len(reserve_rows) >= reserve)
     coverage["both_datasets"] = set(selected.dataset) == {"Fit3D", "MPI-INF-3DHP"}
     coverage["with_view_deviation"] = int(selected.view_deviation_deg.notna().sum())
-    coverage["reference_assisted_view_deviation"] = int(selected.view_deviation_source.eq(REFERENCE_VIEW_SOURCE).sum())
+    coverage["reference_assisted_view_deviation"] = 0
+    coverage["bilateral_reviewed"] = int(selected.bilateral_review_status.ne("unreviewed").sum())
+    coverage["bilateral_comparable"] = int(selected.bilateral_comparable.eq(True).sum())
+    coverage["reserve_bilateral_comparable"] = int(reserve_rows.bilateral_comparable.eq(True).sum())
+    coverage["validation_subjects"] = int(selected.loc[selected.split.eq("validation"), "subject_id"].nunique())
     coverage["reserve_with_view_deviation"] = int(reserve_rows.view_deviation_deg.notna().sum())
     coverage["view_deviation_complete"] = bool(len(selected) == target and coverage["with_view_deviation"] == target)
     coverage["target_met"] = bool(coverage["target_met"] and coverage["reserve_met"] and coverage["both_datasets"])
@@ -431,7 +435,7 @@ def prepare_prevalidation(
     references.merge(selected[KEY],on=KEY,how="inner",validate="many_to_one").to_csv(reference_path,index=False)
     pd.DataFrame(failures,columns=KEY+["reason"]).to_csv(env.metrics_dir/"prevalidation_projection_failures.csv",index=False)
     pd.DataFrame(view_geometry_audit, columns=KEY+["dataset", "view_label", "view_deviation_deg",
-        "view_deviation_source", "view_deviation_basis", "view_deviation_error"]).to_csv(
+        "view_deviation_source", "view_deviation_basis", "bilateral_review_status", "bilateral_comparable"]).to_csv(
         env.metrics_dir/"prevalidation_view_geometry_audit.csv", index=False)
     env.processed_dir.mkdir(parents=True, exist_ok=True)
     env.metrics_dir.mkdir(parents=True, exist_ok=True)
