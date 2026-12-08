@@ -25,6 +25,8 @@ def study_experiment_id(env, mode):
     for key in ("PHYSIOLOAD_STATIC_PROTOCOL","PHYSIOLOAD_QUALITY_PROTOCOL","PHYSIOLOAD_VERIFIED_LOAD_MAP"):
         value=os.environ.get(key,"").strip()
         identity[key]=digest_file(value) if value else None
+    from physioload.risk_profiles import RISK_PROTOCOL_REVISION
+    identity["risk_protocol_revision"] = RISK_PROTOCOL_REVISION
     identity["mode"]=mode
     prefix="engineering_prevalidation" if mode=="engineering_design" else "main"
     return prefix+"_"+hashlib.sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest()[:16]
