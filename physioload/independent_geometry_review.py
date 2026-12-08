@@ -26,7 +26,9 @@ def rgb_only_evidence(session, key):
     if not ok:
         raise ValueError("Cannot encode RGB-only evidence")
     raw = encoded.tobytes()
-    return raw, digest, hashlib.sha256(raw).hexdigest()
+    # Bind exact source JPEG + deterministic left-half transformation; PNG encoder
+    # output bytes can vary between OpenCV/zlib versions on local and Colab.
+    return raw, digest, hashlib.sha256(b"rgb_left_half_v1\0" + content).hexdigest()
 
 
 def save_geometry_review(session, key, *, reviewer, bilateral, notes,
