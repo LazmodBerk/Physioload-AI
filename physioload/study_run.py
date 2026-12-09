@@ -17,7 +17,13 @@ def study_experiment_id(env, mode):
     if mode=="engineering_design":
         paths=[env.processed_dir/"prevalidation_selection.csv", env.processed_dir/"prevalidation_reference_landmarks.csv"]
     else:
-        paths=[env.interim_dir/"static_frames.csv",env.interim_dir/"validated_reference_landmarks.csv"]
+        from physioload.main_study import validate_main_inputs
+        validate_main_inputs(env)
+        paths=[env.processed_dir/"main_selection.csv",env.processed_dir/"main_reference_landmarks.csv",env.processed_dir/"main_selection_status.json"]
+        frozen=os.environ.get("PHYSIOLOAD_FROZEN_QUALITY_LOCK","").strip()
+        if not frozen:
+            raise ValueError("PHYSIOLOAD_FROZEN_QUALITY_LOCK: approved development lock required before main inference")
+        paths.append(Path(frozen))
     for path in paths:
         if not path.is_file():
             raise FileNotFoundError(f"Missing input: {path}; run 02 first")
@@ -28,6 +34,10 @@ def study_experiment_id(env, mode):
     from physioload.risk_profiles import RISK_PROTOCOL_REVISION
     identity["risk_protocol_revision"] = RISK_PROTOCOL_REVISION
     identity["mode"]=mode
+    identity["research_revision"]="main_evidence_frozen_v3"
+    if getattr(env, "root", None) is not None:
+        from physioload_env import require_git_commit
+        identity["git_commit"] = require_git_commit(env.root)
     prefix="engineering_prevalidation" if mode=="engineering_design" else "main"
     return prefix+"_"+hashlib.sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest()[:16]
 
