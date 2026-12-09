@@ -5,6 +5,8 @@ import hashlib
 from pathlib import Path
 import numpy as np
 import pandas as pd
+import cv2
+from importlib.metadata import version
 from physioload.prevalidation import (KEY, apply_validation_evidence,
     build_evidence_templates, load_evidence_map, project_candidate)
 from physioload.reference_review import ReviewSession, atomic_json
@@ -63,9 +65,46 @@ def build_main_queue(env, limit=2500):
         raise ValueError("Statik protokol kilidi eksik.")
     if int(limit) < 1000:
         raise ValueError("Ana deney inceleme limiti en az 1000 olmalı.")
+    queue_path = env.reference_review_dir / "frame_evidence_queue.csv"
+    if queue_path.exists():
+        limit = max(int(limit), len(pd.read_csv(queue_path)))
     build_evidence_templates(frames, env.reference_review_dir, limit=int(limit),
         maximum_error=protocol["max_projection_error_px"], splits=("train","validation","test"))
-    return ReviewSession(env.reference_review_dir)
+    session = ReviewSession(env.reference_review_dir)
+    # Reuse only byte-identical development evidence. Test rows cannot be imported.
+    old_dir = env.with_version("v1").reference_review_dir
+    if (old_dir / "frame_evidence_queue.csv").is_file() and (old_dir / "manual_review_journal.json").is_file():
+        old = ReviewSession(old_dir)
+        old_geometry = load_geometry_records(old) if (old_dir / REVIEW_FILENAME).is_file() else {}
+        development = frames.loc[frames.split.isin(["train","validation"])]
+        allowed = set(development.image_id.astype(str)+"::"+development.sample_frame.astype(int).astype(str))
+        shared = allowed.intersection(session.rows.key).intersection(old.rows.key).intersection(old.records)
+        journal = dict(session.records)
+        from physioload.reference_review import read_json
+        geo_path = session.directory / REVIEW_FILENAME
+        geometry = read_json(geo_path, {"schema":1,"records":{}})
+        copied = 0
+        for key in sorted(shared):
+            if key in journal:
+                continue
+            try:
+                _, new_path, _, new_digest = session.evidence(key)
+                _, _, _, old_digest = old.evidence(key)
+                if new_digest != old_digest or old.records[key]["review_sha256"] != old_digest:
+                    continue
+                journal[key] = dict(old.records[key], review_path=str(new_path))
+                if key in old_geometry and key not in geometry["records"]:
+                    geometry["records"][key] = old_geometry[key]
+                copied += 1
+            except (ValueError, OSError, KeyError, IndexError):
+                continue
+        if copied:
+            atomic_json(session.journal, {"schema":1,"records":journal})
+            if geometry["records"]:
+                atomic_json(geo_path, geometry)
+            print(f"Pilotun byte-identical {copied} incelemesi taşındı; test kayıtları taşınmadı.")
+            session = ReviewSession(env.reference_review_dir)
+    return session
 
 
 def main_coverage(rows):
@@ -122,7 +161,7 @@ def prepare_main_selection(env):
                 raise ValueError("no_reference_joint_angle")
             valid.append(index)
             rows.extend(points)
-        except (ValueError, OSError, KeyError, IndexError, TypeError) as exc:
+        except (ValueError, OSError, KeyError, IndexError, TypeError, cv2.error) as exc:
             failures.append(dict(image_id=row.image_id, sample_frame=row.sample_frame, reason=str(exc)))
     final = selected.loc[valid].copy()
     # Require exact subject split even when pilot and main share development people.
@@ -177,16 +216,27 @@ def export_development_lock(path, payload, features, weights_path, commit):
     data["weight_identity"] = json.loads(Path(weights_path).read_text())
     data["development_commit"] = commit
     data["selection_split"] = "validation"
+    data["runtime_versions"] = {name: version(name) for name in ("mediapipe","rtmlib","onnxruntime","numpy","pandas")}
+    path = Path(path)
+    if path.exists():
+        if json.loads(path.read_text()) != data:
+            raise ValueError("Existing approved lock differs; archive it and explicitly choose a new lock path before test.")
+        return
     atomic_json(path, data)
 
 
-def read_frozen_lock(path, features, weights_path, expected_config=None):
+def read_frozen_lock(path, features, weights_path, expected_config=None, expected_commit=None):
     lock = json.loads(Path(path).read_text())
     if (lock.get("risk_protocol_revision") != RISK_PROTOCOL_REVISION
             or not lock["config"]["confirmed_on_development"]
             or lock.get("selection_split") != "validation"
             or not lock.get("development_subjects")):
         raise ValueError("Güncel onaylı geliştirme kilidi gerekli.")
+    if expected_commit is not None and lock.get("development_commit") != expected_commit:
+        raise ValueError("Main code revision must match the approved development lock.")
+    runtime = {name: version(name) for name in ("mediapipe","rtmlib","onnxruntime","numpy","pandas")}
+    if lock.get("runtime_versions") != runtime:
+        raise ValueError("Development and main runtime package versions differ.")
     test_people = set(features.loc[features.split.eq("test"), "subject_id"])
     if not test_people or test_people.intersection(lock["development_subjects"]):
         raise ValueError("Frozen calibration/test subject overlap or missing test.")
