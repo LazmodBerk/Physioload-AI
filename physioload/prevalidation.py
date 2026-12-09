@@ -238,8 +238,8 @@ def project_candidate(row, maximum_error=10.0):
     return points
 
 
-def _balanced_queue(frames, limit, seed=42):
-    pool = frames[frames.split.isin(["train", "validation"]) & frames.rgb_readable.eq(True)].copy()
+def _balanced_queue(frames, limit, seed=42, splits=("train", "validation")):
+    pool = frames[frames.split.isin(splits) & frames.rgb_readable.eq(True)].copy()
     pool["_order"] = np.random.default_rng(seed).random(len(pool))
     pool = pool.sort_values("_order")
     pool["_within_trial_camera"] = pool.groupby(["dataset","subject_id","trial_id","camera_id"]).cumcount()
@@ -254,7 +254,7 @@ def _balanced_queue(frames, limit, seed=42):
     return pool.loc[chosen].drop(columns=["_order","_within_trial_camera"])
 
 
-def build_evidence_templates(frames, destination, *, limit=300, maximum_error=10.0):
+def build_evidence_templates(frames, destination, *, limit=300, maximum_error=10.0, splits=("train", "validation")):
     """Frame-specific RGB + overlay pairs for independent review; no auto approvals."""
     destination.mkdir(parents=True, exist_ok=True)
     review_dir = destination / "frame_evidence"
@@ -264,7 +264,7 @@ def build_evidence_templates(frames, destination, *, limit=300, maximum_error=10
     camera_entries = load_evidence_map(camera_path) if camera_path.exists() else {}
     pose_entries = load_evidence_map(pose_path) if pose_path.exists() else {}
     review_rows = []
-    for row in tqdm(_balanced_queue(frames, limit).itertuples(index=False), desc="02 | Kare kanıtı", unit="kare"):
+    for row in tqdm(_balanced_queue(frames, limit, splits=splits).itertuples(index=False), desc="02 | Kare kanıtı", unit="kare"):
         key = f"{row.image_id}::{int(row.sample_frame)}"
         token = hashlib.sha256(key.encode()).hexdigest()[:24]
         path = review_dir / f"{token}.jpg"
