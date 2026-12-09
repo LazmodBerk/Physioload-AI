@@ -33,6 +33,9 @@ def study_experiment_id(env, mode):
         identity[key]=digest_file(value) if value else None
     from physioload.risk_profiles import RISK_PROTOCOL_REVISION
     identity["risk_protocol_revision"] = RISK_PROTOCOL_REVISION
+    if mode == "engineering_design":
+        from physioload.design_reporting import DESIGN_REVISION
+        identity["design_revision"] = DESIGN_REVISION
     identity["mode"]=mode
     identity["research_revision"]="main_evidence_frozen_v3"
     if getattr(env, "root", None) is not None:
