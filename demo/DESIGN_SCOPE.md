@@ -1,0 +1,49 @@
+# Tasarım kapsamı ve kapanış kanıtı
+
+Kaynak: danışman onaylı 30.10.2026 Mühendislik Tasarımı Proje Planı (G3–G10,
+10–12 / 13–14. haftalar) ve Bitirme Tasarım Ayrımı (14+14 hafta).
+Eski ayrımda sağ–sol yük/CoP tahmini geçse de ayrıntılı onaylı plan gerçek
+GRF, kuvvet paylaşımı ve CoP'nin tek RGB'den ölçüldüğü iddiasını dışlar.
+Uygun fiziksel referans ve danışman onayı olmadan bu kapsam genişletilmez.
+
+## Tasarımda
+- 150 pilot kare, 4 poz modeli; önceki deney arşivleri korunur.
+- Dokuz 2B gösterge ve koşullu mekanik girdilerin geçersizlik durumu.
+- Kalite Kapısı tasarımı; 18 kayıtlı pilot eşik profili, yeni eşik yok.
+- B matematiksel tanım, sentetik kontroller ve ayrı keşifsel 06a notebook.
+- Tek kare demo, ölçüm bazlı açıklanabilir karar; kayıt/klinik yorum yok.
+
+## Bitirmede
+15–17: veri işleme/ana örneklem ve uygulama altyapısı.
+18–21: model geliştirme, uygun fiziksel veri bulunursa koşullu yük/CoP
+araştırması; tek RGB'den doğrulanmamış gerçek kuvvet iddiası yok.
+22–24: gelişmiş eklem yükü koşulları, B tahmininin değerlendirilmesi,
+nihai risk profili, postür yorumlama ve Quality Gate uygulaması.
+25–26: bağımsız kişi temelli test, eşikler test öncesinde dondurulur,
+hata ve performans karşılaştırması.
+27–28: bütünleşik prototip, rapor, sunum.
+Bu önerilen ayrıntılandırma danışman onayının yerine geçmez.
+
+## Kayıtlı verilerle demo uyum denetimi
+Ana arşiv: engineering_prevalidation_30682ec36a02a51f (8b32461).
+Ek arşiv: extended_model_benchmark_53c8b4477adb3544.
+- 150 MediaPipe kare × 9 geometrik gösterge = 1350 aday.
+- Arşivlenmiş ortak noktalar kullanılarak, GitHub blob kimliği doğrulanan
+  demo ölçüm çekirdeğinin izole ortamda yeniden hesabı: 1257/1257
+  hesaplanabilir karar ve 93/93 hesaplanamaz durum eşleşti.
+  Azami risk farkı 2.6672e-13. Eşitlik sınırında 1e-12 mutlak sayısal
+  tolerans kullanıldı; eşikler değiştirilmedi.
+- Bu izole kontrol, depodan okunan geometri/risk fonksiyonlarının ilgili
+  alt kümesi ve önceden eşlenmiş nokta CSV'leriyle yapıldı; tam kurulu
+  uygulama, kamera, MediaPipe çıkarımı veya tüm pytest sonucu değildir.
+- B aday fonksiyonu: Git blob kimliği doğrulanmış kodun 7 sentetik kontrolü geçti.
+- Önceki ana arşivde 3600/3600 B alanı eksik; gerçek B notebook sonucu
+  henüz üretilmedi. 06a çalışmadan yan/çapraz gerçek doğrulama iddiası yok.
+- Plan G8: referans tahmin girdisi değildir. 06a'daki referans B yalnız
+  değerlendirme ve ideal koşul kıyasıdır. Eski eşikler yeni B profiline aktarılmaz.
+- Planın ilk A1 tanımı koşullu zamansal süzmedir; gerçek pilotun A1'i
+  mevcut görünürlük bileşenidir. Zamansal karşılaştırma yapılmadı.
+  Protokol farkı ve veri kaynağı değişikliği danışmanla belgelenmelidir.
+
+Son yerel adımlar: demo/app.py --self-test, demo/camera_view_pilot.py,
+python -m pytest -q, kamera provası ve 06a gerçek veri çalıştırması.
