@@ -1,51 +1,72 @@
-# PhysioLoad AI — Mühendislik tasarımı demosu
+# PhysioLoad AI — Mühendislik Tasarımı demonstrasyonu
 
-Tek RGB kamera karesi (veya tek fotoğraf yedeği), MediaPipe Heavy ve dört
-görüntü düzlemi açısı: sağ/sol diz ve dirsek. Kamera önizlemesi tarayıcıdadır;
-çıkarım sadece yakalanan karede çalışır, video akışı analiz edilmez.
-İskelet tahmini, A3 risk, pilot eşik ve gerekçeli KABUL/RET/HESAPLANAMAZ gösterilir.
-RET/HESAPLANAMAZ için açı yayımlanmaz.
+Tek RGB kare, MediaPipe Heavy ve mevcut dokuz geometrik gösterge:
+dört diz/dirsek açısı, gövde ve sol kaval yönelimi, koşullu diz asimetrisi,
+yaklaşık antropometrik X/Y (piksel). Dış kuvvet, moment kolu ve dış moment
+ayrı gösterilir fakat doğrulanmış yük/ölçek yoksa HESAPLANAMAZ.
+Klinik değerlendirme, gerçek 3B CoM, CoP veya GRF değildir.
 
-## Kurulum (depo kökünde, mevcut Python 3.10+ sanal ortamında)
+## Yerel çalışma (depo kökünde)
 
 ```bash
 python -m pip install -e .
 python -m pip install -r demo/requirements.txt
 python demo/app.py --self-test
-python -m streamlit run demo/app.py --server.address 127.0.0.1
+python demo/camera_view_pilot.py
+python -m streamlit run demo/app.py --server.address 127.0.0.1 --theme.base light --theme.primaryColor '#4b4b4b'
 ```
 
-Tarayıcıda http://localhost:8501 adresini aç, kamera iznini ver, yan panelden
-Modeli hazırla düğmesine bas ve sabit bir pozda kare yakala. İlk model ağırlığı
-indirmesi internet gerektirebilir; prova öncesinde ağırlığı indir.
-Kamera çalışmazsa tek fotoğraf yedeğini kullan. Ctrl+C ile kapat.
-Görüntüler uygulama tarafından dosyaya kaydedilmez. Yalnız yerel kullanım.
+Tarayıcı: http://localhost:8501. Modeli hazırla, kamera izni ver, sabit pozda kare yakala.
+Fotoğraf yedeği de var. İlk model ağırlığı indirmesi internet gerektirebilir.
+Sürekli video analizi yapılmaz; görüntü diske kaydedilmez.
+Yeni kare için kamera aracının temizleme düğmesini kullan.
 
-## Deney kapsamı ve sınırlar
+## Ölçüm ve risk
 
-- Mevcut physioload.pose, landmarks, geometry, risk_profiles modüllerini kullanır.
-- Notebook 04–07'deki dört açıya ilişkin geometri, üç bozunum seviyesi,
-  risk sıralama bileşenleri ve karar mantığı uyarlanmıştır. Dört açı için
-  validation_profile_thresholds.csv arşivindeki tam hassasiyetli C|V|G|U
-  değerleri kullanılır; C|G|U için aynı arşivin fixed_pilot 0,50 eşiği.
-- Kaynak: engineering_prevalidation_30682ec36a02a51f, 8b32461.
-  Eşikler keşifsel olup danışman onaylı ana deney eşiği değildir.
-- B yoktur; görüntü düzlemi bağımsız doğrulanmış sayılmaz. Canlı karede
-  görüntü dışındaki kritik noktalar ayrıca eksik kabul edilir. Görüntü
-  düzlemi açısı anatomik 3B açı değildir. Referans olmadığından canlı doğruluk
-  yüzdesi veya gerçek hata ölçülmez. Dört açının hepsi reddedilebilir.
-- Kamera sürekli analiz, yönelim/asimetri/antropometri, kuvvet/moment, CoP/GRF,
-  çoklu model seçimi, A0–A3 karşılaştırma ekranı, rapor dışa aktarma, kayıt
-  geçmişi, kullanıcı yönetimi, bağımsız test ve nihai kalibrasyon bu küçük
-  demoda yoktur. Bitirme aşamasında kapsam ve kanıt genişletilecektir.
+Mevcut physioload.pose, landmarks, geometry ve risk_profiles modülleri kullanılır.
+04–07 notebooklarındaki 9 geometrik gösterge, minimum segment uzunluğu
+(0,002 köşegen), üç deterministik bozunum düzeyi, risk bileşenleri ve karar
+kuralları uyarlanmıştır. Açılar ve 2B merkez yalnız kabul durumunda
+gösterilir; iki merkez bileşeninin de kabulü işaret için gereklidir.
+Yönelimler x sağa, y aşağı koordinat konvansiyonundadır.
+Diz asimetrisi için operatörün bu kareye özgü bağımsız RGB incelemesi ve
+gerekçe kaydı gereklidir; bu klinik veya otomatik düzlem doğrulaması değildir.
+Koşul sağlanmıyorsa sonuç yoktur. Diğer ölçümlerin kararını etkilemez.
+
+Eşikler: demo/pilot_thresholds.json, önceki nihai iki modelli pilot
+engineering_prevalidation_30682ec36a02a51f, 8b32461,
+metrics/validation_profile_thresholds.csv. Tam hassasiyetli 18 profil,
+7 validation_pilot ve 11 fixed_pilot (0,50). Yeni kalibrasyon yapılmaz.
+C,V,G,U değerleri, B eksikliği, kullanılan profil, eşik türü ve gerekçe
+ayrı görünür. B mevcut değilse sıfır kabul edilmez. Risk kalibre hata
+olasılığı değildir. Nihai eşik onayı veya bağımsız test yoktur.
+
+## B ön deneyi — ayrı notebook
+
+Yeni Colab CPU runtime: 00_environment_check → 01_dataset_inventory →
+06a_camera_view_risk_pilot. Aynı runtime'da 00/01 zaten tamamlandıysa
+doğrudan 06a. 02/02a/03/03a/04–08 yeniden çalıştırılmaz.
+Mevcut 150 doğrulanmış ana kare ve varsa doğrulanmış, aynı kişi bölümlerindeki
+rezervler kullanılır. Çıktı: outputs/camera_view_pilot/ altındaki ZIP.
+Fit3D/MPI referans 3B ve MediaPipe world tahmininden yerel eklem düzlemi
+sapması ayrı hesaplanır. Referans B yalnız değerlendirmedir; tahmine girmez.
+Neredeyse doğrusal üçlülerde B hesaplanamaz. B'li ve B'siz sıralamalar
+aynı havuzda karşılaştırılır, eski eşikler B'li profile uygulanmaz.
+Yan/çapraz doğrulanmış görüntü yoksa notebook bunu açıkça kaydeder.
+Bu ön deneyin sonucu alınmadan B demo kararına eklenmez.
+
+## Dönem sınırı
+
+Danışman onaylı 14 haftalık plan: tasarım ve ön doğrulama.
+Yük/CoP tahmini, ana deney, bağımsız test, nihai eşik kalibrasyonu, model
+geliştirme, postür yorumlama, çoklu kare, gelişim takibi ve nihai ürün
+bitirme kapsamındadır. Gerçek fiziksel büyüklükler ancak gerekli bağımsız
+girdiler ve referanslarla değerlendirilebilir; yoksa sınırlılık kaydı gerekir.
+Eski deneyler ve notebooklar değiştirilmez.
 
 ## Prova
 
-1. Tam vücut görünürken sabit bir kare yakala.
-2. Kollarını kaldırıp yeni bir kare yakala; dirsek açılarını incele.
-3. Bir eklemi görüntü dışına çıkar. İlgili açının hesaplanamaz olmasını
-   gözlemle; algılayıcı örtülü eklemi tahmin ederse karar risk puanına göre
-   değişebilir. Belirli bir karar önceden garanti edilmez.
-
-Self-test yedi sentetik geometri/karar senaryosunu kontrol eder. Gerçek kamera
-ve model çıkarımı ayrıca yerel prova gerektirir; bağımsız doğruluk kanıtı değildir.
+Tam vücut sabit kare; kollar yukarı yeni kare; eksik/örtülü alt uzuv kare.
+Karar sonuçları gerçek tahmine bağlıdır, belirli kabul veya ret garanti edilmez.
+Sentetik self-test geometri ve karar kurallarını kontrol eder; gerçek kamera
+ve notebook çalıştırması ayrıca gereklidir.
