@@ -295,9 +295,7 @@ def main():
         st.caption("Açılar yalnız KABUL durumunda gösterilir. Anlık gerçek hata, doğruluk yüzdesi, "
                    "yük dağılımı, CoP veya GRF hesaplanmaz. Bileşenler mevcutsa C–V–G–U; "
                    "V yoksa C–G–U sabit pilot profili kullanılır.")
-    if st.button("Sonucu temizle"):
-        st.session_state.pop("demo_result", None)
-        st.rerun()
+    st.caption("Yeni analiz için kamera aracındaki kareyi temizle veya yeni fotoğraf seç.")
 
 
 if __name__ == "__main__":
