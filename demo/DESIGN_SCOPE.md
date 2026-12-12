@@ -47,3 +47,15 @@ Ek arşiv: extended_model_benchmark_53c8b4477adb3544.
 
 Son yerel adımlar: demo/app.py --self-test, demo/camera_view_pilot.py,
 python -m pytest -q, kamera provası ve 06a gerçek veri çalıştırması.
+
+## 06a gerçek görüntü ön deneyi — tamamlanan kayıtlı sonuç denetimi
+Deney: camera_view_pilot_6bb012329e44a885; commit c091a45.
+200 kare (150 ana + 50 rezerv), 800 açı adayı, 516 eşleşen B, 412 ortak
+ana risk ölçümü. Ön/arka görüntüler; yan/çapraz yok. Arşiv CRC, 28 özet
+ve 36 eşit kapsama satırı yeniden hesaplanarak doğrulandı. Ham görüntüden
+çıkarım yeniden çalıştırılmadı. %50 pilot MAE: B yok 4,703403°;
+tahmini B 6,487330°; referans B 6,738806°. Validation: 4,492928°,
+5,524620°, 5,717915°. Eşit ağırlıklı B adayı kullanılmaz; eski eşikler
+ve karar algoritması korunur. Bu, B'nin her koşulda yararsızlığını
+kanıtlamaz. Bağımsız test ve yeni kalibrasyon bitirme dönemindedir.
+Yerel kamera testi ve güncel tam pytest sonucu henüz doğrulanmadı.
