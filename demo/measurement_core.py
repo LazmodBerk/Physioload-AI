@@ -116,7 +116,9 @@ def evaluate(name,points,confidence,visibility,diag,thresholds,*,bilateral_verif
     if not cut: return Decision(name,"REJECTED","invalid_frozen_threshold",profile=profile,components=components)
     risk=float(np.mean([risks[k] for k in used]))
     threshold=float(cut["risk_max"])
-    ok=risk<=threshold
+    # Equality at the archived boundary survives CSV/binary floating-point round trips.
+    # This is numerical tolerance only, not a changed or fitted threshold.
+    ok=risk<=threshold or bool(np.isclose(risk,threshold,rtol=0.,atol=1e-12))
     return Decision(name,"ACCEPTED" if ok else "REJECTED",
         "required_inputs_present_and_risk_within_threshold" if ok else "risk_above_frozen_threshold",
         value if ok else None,risk,threshold,profile,components,cut["origin"])
