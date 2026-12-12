@@ -4,7 +4,7 @@
   "confirmed_on_development": false,
   "thresholds": {
     "mediapipe::left_knee_angle::C|V|G|U": {
-      "risk_max": 0.236379927485195,
+      "risk_max": 0.23637992748519504,
       "origin": "validation_pilot"
     },
     "mediapipe::left_knee_angle::C|G|U": {
@@ -20,7 +20,7 @@
       "origin": "fixed_pilot"
     },
     "mediapipe::left_elbow_angle::C|V|G|U": {
-      "risk_max": 0.1057110735061179,
+      "risk_max": 0.10571107350611793,
       "origin": "validation_pilot"
     },
     "mediapipe::left_elbow_angle::C|G|U": {
@@ -28,7 +28,7 @@
       "origin": "fixed_pilot"
     },
     "mediapipe::right_elbow_angle::C|V|G|U": {
-      "risk_max": 0.1950561397376009,
+      "risk_max": 0.19505613973760094,
       "origin": "validation_pilot"
     },
     "mediapipe::right_elbow_angle::C|G|U": {
@@ -36,7 +36,7 @@
       "origin": "fixed_pilot"
     },
     "mediapipe::trunk_orientation::C|V|G|U": {
-      "risk_max": 0.011847942998877,
+      "risk_max": 0.011847942998877327,
       "origin": "validation_pilot"
     },
     "mediapipe::trunk_orientation::C|G|U": {
@@ -44,7 +44,7 @@
       "origin": "fixed_pilot"
     },
     "mediapipe::left_shank_orientation::C|V|G|U": {
-      "risk_max": 0.140850241472394,
+      "risk_max": 0.14085024147239375,
       "origin": "validation_pilot"
     },
     "mediapipe::left_shank_orientation::C|G|U": {
@@ -52,7 +52,7 @@
       "origin": "fixed_pilot"
     },
     "mediapipe::knee_bilateral_asymmetry::C|V|G|U": {
-      "risk_max": 0.210631152799449,
+      "risk_max": 0.21063115279944894,
       "origin": "validation_pilot"
     },
     "mediapipe::knee_bilateral_asymmetry::C|G|U": {
