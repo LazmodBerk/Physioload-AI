@@ -13,9 +13,10 @@ python -m pip install -e .
 python -m pip install -r demo/requirements.txt
 python demo/app.py --self-test
 python demo/camera_view_pilot.py
-python -m streamlit run demo/app.py --server.address 127.0.0.1 --theme.base light --theme.primaryColor '#4b4b4b'
+python -m streamlit run demo/app.py --server.address 127.0.0.1
 ```
 
+Varsayılan koyu tema depo kökündeki .streamlit/config.toml dosyasından yüklenir.
 Tarayıcı: http://localhost:8501. Modeli hazırla, kamera izni ver, sabit pozda kare yakala.
 Fotoğraf yedeği de var. İlk model ağırlığı indirmesi internet gerektirebilir.
 Sürekli video analizi yapılmaz; görüntü diske kaydedilmez.
