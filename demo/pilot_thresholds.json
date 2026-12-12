@@ -1,0 +1,79 @@
+{
+  "experiment": "engineering_prevalidation_30682ec36a02a51f",
+  "source": "metrics/validation_profile_thresholds.csv",
+  "confirmed_on_development": false,
+  "thresholds": {
+    "mediapipe::left_knee_angle::C|V|G|U": {
+      "risk_max": 0.236379927485195,
+      "origin": "validation_pilot"
+    },
+    "mediapipe::left_knee_angle::C|G|U": {
+      "risk_max": 0.5,
+      "origin": "fixed_pilot"
+    },
+    "mediapipe::right_knee_angle::C|V|G|U": {
+      "risk_max": 0.197975438319007,
+      "origin": "validation_pilot"
+    },
+    "mediapipe::right_knee_angle::C|G|U": {
+      "risk_max": 0.5,
+      "origin": "fixed_pilot"
+    },
+    "mediapipe::left_elbow_angle::C|V|G|U": {
+      "risk_max": 0.1057110735061179,
+      "origin": "validation_pilot"
+    },
+    "mediapipe::left_elbow_angle::C|G|U": {
+      "risk_max": 0.5,
+      "origin": "fixed_pilot"
+    },
+    "mediapipe::right_elbow_angle::C|V|G|U": {
+      "risk_max": 0.1950561397376009,
+      "origin": "validation_pilot"
+    },
+    "mediapipe::right_elbow_angle::C|G|U": {
+      "risk_max": 0.5,
+      "origin": "fixed_pilot"
+    },
+    "mediapipe::trunk_orientation::C|V|G|U": {
+      "risk_max": 0.011847942998877,
+      "origin": "validation_pilot"
+    },
+    "mediapipe::trunk_orientation::C|G|U": {
+      "risk_max": 0.5,
+      "origin": "fixed_pilot"
+    },
+    "mediapipe::left_shank_orientation::C|V|G|U": {
+      "risk_max": 0.140850241472394,
+      "origin": "validation_pilot"
+    },
+    "mediapipe::left_shank_orientation::C|G|U": {
+      "risk_max": 0.5,
+      "origin": "fixed_pilot"
+    },
+    "mediapipe::knee_bilateral_asymmetry::C|V|G|U": {
+      "risk_max": 0.210631152799449,
+      "origin": "validation_pilot"
+    },
+    "mediapipe::knee_bilateral_asymmetry::C|G|U": {
+      "risk_max": 0.5,
+      "origin": "fixed_pilot"
+    },
+    "mediapipe::com_projection_x::C|V|G|U": {
+      "risk_max": 0.5,
+      "origin": "fixed_pilot"
+    },
+    "mediapipe::com_projection_x::C|G|U": {
+      "risk_max": 0.5,
+      "origin": "fixed_pilot"
+    },
+    "mediapipe::com_projection_y::C|V|G|U": {
+      "risk_max": 0.5,
+      "origin": "fixed_pilot"
+    },
+    "mediapipe::com_projection_y::C|G|U": {
+      "risk_max": 0.5,
+      "origin": "fixed_pilot"
+    }
+  }
+}
