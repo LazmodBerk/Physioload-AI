@@ -188,7 +188,7 @@ def main():
     labels={"C":"Model güveni","V":"Görünürlük","B":"Kamera/düzlem","G":"Geometrik koşullanma","U":"Duyarlılık"}
     st.dataframe(pd.DataFrame([{"Bileşen":k+" — "+v,"Risk":f"{d.components[k]:.4f}" if d.components.get(k) is not None else "Mevcut değil"} for k,v in labels.items()]),hide_index=True,use_container_width=True)
     st.write("Profil: "+(d.profile or "—")+"  |  Eşik kaynağı: "+(d.origin or "—")+"  |  Karar: "+STATUS[d.status])
-    st.caption("B sıfırla doldurulmaz. Yeni B tahmini bu pilot karar hattına dahil değildir. Gerçek hata ve doğruluk referans olmadan hesaplanmaz. Postür yorumu, takip ve nihai eşik kalibrasyonu bitirme kapsamıdır.")
+    st.caption("B sıfırla doldurulmaz ve bu pilot karara katılmaz. 06a ön deneyinde eşit ağırlıklı tahmini B, %50 kapsamda ortak 412 ölçüm havuzunun MAE değerini 4,703° → 6,487° artırmıştır. Bu bulgu ön/arka pilotla sınırlıdır; canlı kare doğruluğu değildir. B geliştirme ve nihai kalibrasyon bitirme kapsamıdır.")
 
 if __name__=="__main__":
     if "--self-test" in sys.argv: self_test()
