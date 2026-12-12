@@ -1,0 +1,5 @@
+# Install with the existing project Python 3.10+ environment.
+streamlit>=1.41,<2
+Pillow>=10,<13
+numpy>=1.26,<3
+mediapipe==0.10.35
