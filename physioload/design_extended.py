@@ -260,6 +260,47 @@ def review_suggestions(session):
     return table
 
 
+def reference_selection_metadata(suggestion):
+    """Reference-only camera bearing for sample selection, never a B-risk input."""
+    if not suggestion:
+        return {}
+    try:
+        bearing = float(suggestion.get("reference_torso_bearing_deg"))
+        label = classify_bearing(bearing)
+    except (TypeError, ValueError):
+        return {}
+    basis = suggestion.get("reference_view_basis")
+    if (label != suggestion.get("auto_view")
+            or basis != REVISION + ":camera_xyz;anatomical_shoulders_hips;torso_ray"):
+        return {}
+    return {
+        "reference_torso_bearing_deg": bearing,
+        "reference_view_label": label,
+        "reference_view_basis": basis,
+        "reference_view_boundary_review": min(abs(bearing-b) for b in VIEW_BOUNDARIES) <= 5.0,
+        "reference_view_source": "calibrated_3d_reference_selection_only",
+    }
+
+
+def selection_reference_audit(selected, reserve, directory):
+    """Keep reference orientation in a separate audit, outside measurement/risk tables."""
+    proposals = pd.read_csv(Path(directory) / "design_reference_proposals.csv")
+    records = []
+    for scope, table in (("main", selected), ("reserve", reserve)):
+        joined = table[KEY + ["dataset", "view_label", "pose_label"]].merge(
+            proposals, on=KEY, how="left", validate="one_to_one")
+        for row in joined.to_dict("records"):
+            meta = reference_selection_metadata(row)
+            records.append({**{k: row[k] for k in KEY + ["dataset", "view_label", "pose_label"]},
+                            "scope": scope, **meta,
+                            "reference_view_matches_manual": (meta["reference_view_label"] == row["view_label"]
+                                                               if meta else None)})
+    columns = KEY + ["dataset", "view_label", "pose_label", "scope",
+                     "reference_torso_bearing_deg", "reference_view_label", "reference_view_basis",
+                     "reference_view_boundary_review", "reference_view_source", "reference_view_matches_manual"]
+    return pd.DataFrame(records, columns=columns)
+
+
 def assert_four_model_grid(predictions, frames, names):
     expected = set(MODELS)
     if set(predictions.backend) != expected or predictions.duplicated(KEY+["backend","landmark"]).any():

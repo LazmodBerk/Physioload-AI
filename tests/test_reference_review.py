@@ -107,3 +107,22 @@ def test_geometry_review_ignores_old_queue_keys_without_deleting_records(review,
     monkeypatch.setattr(geometry, "rgb_only_evidence", lambda *_: (b"rgb", "source", "different"))
     assert geometry.load_geometry_records(session) == {}
     assert path.read_bytes() == before
+
+
+def test_reference_selection_angle_saved_separately(review):
+    from physioload.design_extended import REVISION
+    directory, key, _ = review
+    session = ReviewSession(directory)
+    suggestion = dict(auto_view="front_oblique", reference_torso_bearing_deg=26.26,
+                      reference_view_basis=REVISION + ":camera_xyz;anatomical_shoulders_hips;torso_ray")
+    record = session.save(key, **choices(view="front_oblique"), reference_suggestion=suggestion)
+    assert record["deviation_deg"] is None
+    assert record["deviation_basis"] == ""
+    assert record["reference_selection"]["reference_torso_bearing_deg"] == 26.26
+    assert session.summary()["with_view_deviation"] == 0
+    camera, _ = session.export()
+    exported = json.loads(camera.read_text())["views"][key]
+    assert exported["deviation_deg"] is None
+    assert exported["reference_selection"]["reference_torso_bearing_deg"] == 26.26
+    session.save(key, **choices(view="front_oblique", alignment="no"), reference_suggestion=suggestion)
+    assert not session.eligible(session.records[key])

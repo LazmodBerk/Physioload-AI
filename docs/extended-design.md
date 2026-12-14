@@ -25,3 +25,5 @@ Kontrol: prevalidation_coverage.csv, extended_design_main_balance.csv, extended_
 Ham veriler, insan onayları ve model ağırlıkları olmadan gerçek sonuçlar doğrulanmış sayılamaz. Yeni v1_design_extended sonuçları teze ayrı pilot olarak eklenmelidir. Eski v1 korunur.
 
 08 ayrıca `extended_design_vs_v1.csv` ve `extended_design_comparison_status.json` üretir. Eski `engineering_prevalidation_30682ec36a02a51f` arşiv metrik dosyası yerinde değilse `PHYSIOLOAD_V1_COMPARISON_RUN` ile doğru eski deney kimliğini belirtin. Eski CSV yoksa yalnız yeni sonuç yazılır ve eksik arşiv belirtilir; eski değer uydurulmaz. Eski ana deney iki model içerir; eski 03a dört modelli ek raporu ayrı karşılaştırma kaynağıdır.
+
+02c panelinde referans yönü (0–180°) ve hesaplama kanıtı otomatik, salt okunur alanlardır. Bunlar manuel onay yerine geçmez; kayıtların `reference_selection` bölümünde saklanır. Ana/rezerv örneklemin referans yönelimleri ve manuel görünümle uyumu `extended_design_reference_orientation.csv` dosyasında ayrıca raporlanır. Bu alanlar bağımsız `view_deviation_*` alanlarına veya B riskine aktarılmaz. B, genişletilmiş tasarımda kapalı kalır.

@@ -6,7 +6,10 @@ from physioload.reference_review import POSES, VIEWS, ReviewSession
 
 
 def show_review_panel(session: ReviewSession, suggestions=None):
+    reference_mode = suggestions is not None
     suggestions = {} if suggestions is None else suggestions.set_index("key").to_dict("index")
+    if reference_mode:
+        from physioload.design_extended import reference_selection_metadata
     options = [("Belirsiz", "unknown"), ("Uygun / evet", "yes"), ("Uygun değil / hayır", "no")]
     layout = w.Layout(width="100%")
     image = w.Image(format="jpeg", layout=layout)
@@ -22,6 +25,13 @@ def show_review_panel(session: ReviewSession, suggestions=None):
     bilateral = w.Dropdown(description="Çift taraf", options=options, layout=layout)
     degree = w.Text(description="Sapma °", placeholder="Bilinmiyorsa boş bırak", layout=layout)
     basis = w.Textarea(description="Derece kanıtı", placeholder="Kalibrasyon veya gerekçeli ölçüm; sayı uydurma", layout=layout)
+    reference_degree = w.Text(description="Referans yönü °", disabled=True, layout=layout,
+                              style={"description_width": "140px"})
+    reference_basis = w.Textarea(description="Referans kanıtı", disabled=True, layout=layout,
+                                 style={"description_width": "140px"})
+    reference_help = w.HTML(value="Bu açı 3B referanstan hesaplanan 0–180° gövde yönelimidir; "
+                            "yalnız örneklem seçimi ve doğrulama içindir. B riski değildir. "
+                            "Bağımsız RGB geometri incelemesi ayrı kalır.")
     notes = w.Textarea(description="Gözlem", placeholder="Bu karede hizalama, görünürlük, duruş ve düzlem gerekçesi", layout=layout)
     index = w.BoundedIntText(value=1, min=1, max=len(session.rows), description="Kare")
     prev = w.Button(description="Önceki")
@@ -39,7 +49,7 @@ def show_review_panel(session: ReviewSession, suggestions=None):
         progress.value = ("<b>İncelenen: {reviewed}/{queue} · Uygun aday: {eligible_review} · "
                           "Kişi: {subjects} · Duruş: {poses} · Görünüm: {views} · "
                           "Derecesi gerekçeli: {with_view_deviation}</b><br>"
-                          "Bu sayılar inceleme adaylarıdır; nihai kapsam 02a son hücresinde hesaplanır.").format(**s)
+                          "Bu sayılar inceleme adaylarıdır; nihai kapsam son seçim hücresinde hesaplanır.").format(**s)
 
     def load(*_):
         row = session.rows.iloc[index.value-1]
@@ -61,16 +71,28 @@ def show_review_panel(session: ReviewSession, suggestions=None):
                 default = suggestion.get("auto_"+field,"unknown") if field in {"pose","view"} else "unknown"
                 widget.value = current.get(field,default)
             suggestion = suggestions.get(key,{})
-            if suggestion.get("reference_view_basis") and suggestion.get("auto_view") != "unknown":
-                heading.value += "<br>Referans önerisi (onay değil): " + html.escape(
-                    f"{VIEWS.get(suggestion['auto_view'], 'Belirsiz')} | {suggestion['reference_torso_bearing_deg']:.2f}°"
-                    + (" | sınıra yakın, kontrol et" if suggestion.get("reference_view_boundary_review") else ""))
+            if reference_mode:
+                metadata = reference_selection_metadata(suggestion)
+                reference_degree.value = (f"{metadata['reference_torso_bearing_deg']:.2f}"
+                                          if metadata else "")
+                reference_basis.value = (
+                    "Otomatik: kalibre edilmiş kamera koordinatlarında 3B omuz ve kalça noktaları, "
+                    "gövde ön yönü ile gövdeye doğru kamera görüş doğrultusu. "
+                    + metadata["reference_view_basis"]
+                    if metadata else "Geçerli referans yönü hesaplanamadı; boş bırakıldı.")
+                if metadata:
+                    heading.value += "<br>Referans önerisi (onay değil): " + html.escape(
+                        f"{VIEWS.get(metadata['reference_view_label'], 'Belirsiz')} | "
+                        f"{metadata['reference_torso_bearing_deg']:.2f}°"
+                        + (" | sınıra yakın, kontrol et" if metadata["reference_view_boundary_review"] else ""))
             degree.value = "" if current.get("deviation_deg") is None else str(current["deviation_deg"])
             basis.value = current.get("deviation_basis","")
             notes.value = current.get("notes","")
             message("Kayıtlı karar; değiştirebilirsin." if current else "Henüz incelenmedi.")
         except Exception as exc:
             image.value = b""
+            reference_degree.value = ""
+            reference_basis.value = ""
             message(exc, True)
         refresh()
 
@@ -88,10 +110,12 @@ def show_review_panel(session: ReviewSession, suggestions=None):
         if state["key"] is None:
             return
         try:
-            session.save(state["key"], reviewer=reviewer.value, alignment=alignment.value,
+            key = state["key"]
+            session.save(key, reviewer=reviewer.value, alignment=alignment.value,
                          pose=pose.value, view=view.value, visibility=visibility.value,
                          plane=plane.value, bilateral=bilateral.value, notes=notes.value,
-                         deviation=degree.value, deviation_basis=basis.value)
+                         deviation=degree.value, deviation_basis=basis.value,
+                         reference_suggestion=suggestions.get(key, {}) if reference_mode else None)
             refresh()
             if index.value < index.max:
                 index.value += 1
@@ -114,8 +138,9 @@ def show_review_panel(session: ReviewSession, suggestions=None):
     pending.on_click(first_pending)
     save.on_click(save_review)
     export.on_click(export_maps)
+    angle_fields = ([reference_degree, reference_basis, reference_help] if reference_mode else [degree, basis])
     display(w.VBox([progress, heading, w.HBox([prev,index,next_]),pending,image,reviewer,
-                    alignment,visibility,pose,view,plane,bilateral,degree,basis,notes,
+                    alignment,visibility,pose,view,plane,bilateral,*angle_fields,notes,
                     save,export,feedback], layout=layout))
     first_pending()
     if state["key"] is None:

@@ -436,6 +436,9 @@ def prepare_prevalidation(
         env.metrics_dir.mkdir(parents=True, exist_ok=True)
         coverage_table(selected,target).to_csv(env.metrics_dir/"extended_design_main_balance.csv",index=False)
         coverage_table(reserve_rows,reserve).to_csv(env.metrics_dir/"extended_design_reserve_balance.csv",index=False)
+        from physioload.design_extended import selection_reference_audit
+        selection_reference_audit(selected, reserve_rows, env.reference_review_dir).to_csv(
+            env.metrics_dir / "extended_design_reference_orientation.csv", index=False)
         coverage["five_views_met"] = set(("front","front_oblique","side","back_oblique","back")) <= set(selected.view_label)
         coverage["four_target_poses_met"] = set(("standing","arms_raised","seated","squat")) <= set(selected.pose_label)
         coverage["validation_people_met"] = selected.loc[selected.split.eq("validation"),"subject_id"].nunique() >= 3

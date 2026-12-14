@@ -84,7 +84,7 @@ class ReviewSession:
                 and record["plane"] == "yes")
 
     def save(self, key, *, reviewer, alignment, pose, view, visibility, plane,
-             bilateral, notes, deviation="", deviation_basis=""):
+             bilateral, notes, deviation="", deviation_basis="", reference_suggestion=None):
         reviewer, notes, deviation_basis = (str(x).strip() for x in (reviewer, notes, deviation_basis))
         if not reviewer or not notes:
             raise ValueError("İnceleyen kişi ve kareye özel gözlem açıklaması zorunlu.")
@@ -113,6 +113,13 @@ class ReviewSession:
                       deviation_deg=degree, deviation_basis=deviation_basis)
         # Reload before writing so a stale in-memory view cannot discard prior saves.
         latest = read_json(self.journal, {"schema": 1, "records": {}})["records"]
+        if reference_suggestion is not None:
+            from physioload.design_extended import reference_selection_metadata
+            metadata = reference_selection_metadata(reference_suggestion)
+            if metadata:
+                record["reference_selection"] = metadata
+        elif "reference_selection" in latest.get(key, {}):
+            record["reference_selection"] = latest[key]["reference_selection"]
         latest[key] = record
         atomic_json(self.journal, {"schema": 1, "records": latest})
         self.records = latest
@@ -156,6 +163,8 @@ class ReviewSession:
                 "plane_valid": record["plane"] == "yes",
                 "bilateral_comparable": record["bilateral"] == "yes",
                 "visibility_review": record["visibility"]}
+            if record.get("reference_selection"):
+                cameras[key]["reference_selection"] = record["reference_selection"]
             poses[key] = {**common, "label": record["pose"], "verified": ok,
                           "evidence": notes if ok else ""}
         atomic_json(self.camera_output, {"views": cameras})

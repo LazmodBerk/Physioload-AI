@@ -37,3 +37,26 @@ def test_grid():
     assert_four_model_grid(p,f,("a","b"))
     with pytest.raises(ValueError):
         assert_four_model_grid(p.iloc[:-1],f,("a","b"))
+
+
+def test_reference_orientation_metadata_is_not_independent_risk(tmp_path):
+    from physioload.design_extended import REVISION, reference_selection_metadata, selection_reference_audit
+    raw = dict(auto_view="front_oblique", reference_torso_bearing_deg=26.26,
+               reference_view_basis=REVISION + ":camera_xyz;anatomical_shoulders_hips;torso_ray")
+    metadata = reference_selection_metadata(raw)
+    assert metadata["reference_torso_bearing_deg"] == 26.26
+    assert metadata["reference_view_boundary_review"] is True
+    assert metadata["reference_view_source"] == "calibrated_3d_reference_selection_only"
+    assert "view_deviation_deg" not in metadata
+    assert "deviation_deg" not in metadata
+    assert reference_selection_metadata(dict(raw, reference_torso_bearing_deg=np.nan)) == {}
+    assert reference_selection_metadata(dict(raw, auto_view="back")) == {}
+    assert reference_selection_metadata(dict(raw, reference_view_basis=np.nan)) == {}
+    sample = pool().iloc[:1].copy()
+    pd.DataFrame([{**sample.iloc[0][["image_id", "sample_frame"]].to_dict(), **raw}]).to_csv(
+        tmp_path / "design_reference_proposals.csv", index=False)
+    audit = selection_reference_audit(sample, sample.iloc[:0], tmp_path)
+    assert audit.iloc[0].reference_torso_bearing_deg == 26.26
+    assert not bool(audit.iloc[0].reference_view_matches_manual)
+    assert "view_deviation_deg" not in audit.columns
+    assert "reference_torso_bearing_deg" not in sample.columns
