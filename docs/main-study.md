@@ -4,7 +4,7 @@ Fit3D ve MPI-INF-3DHP aynen korunur. Ham veri sürümü v2, mevcut pilot v1, ba�
 
 ## 1. Pilotun tekrar üretimi
 
-Güncel develop kodunu çekin, aynı kod sürümü ve paketlerle tüm aşamaları yürütün. v1 ve engineering_design ayarıyla 00_environment_check ve gerekirse 01_dataset_inventory. Önceden tamamlanan statik taramayı ve inceleme kayıtlarını değiştirmeyin. 02a_reference_validation ilk ortam hücresi ve son seçim hücresi; referans yenileme hücresini çalıştırmayın. 150 ana, 50 rezerv, target_met=True olmalı.
+Güncel develop kodunu çekin, aynı kod sürümü ve paketlerle tüm aşamaları yürütün. v1 ve engineering_design ayarıyla 00_environment_check ve gerekirse 01_dataset_inventory. Önceden tamamlanan statik taramayı değiştirmeyin. 02a_reference_validation ortam hücresi ve “Otomatik yönelim, duruş ve RGB–referans seçimi” hücresini çalıştırın; referans yenileme hücresini yalnız r3 dosyaları eksikse `PHYSIOLOAD_REFRESH_REFERENCES=1` ile kullanın. Otomatik tarama kalibre 3B referans/kamera yönelimini MediaPipe RGB tutarlılık denetimiyle birleştirir. 150 ana, 50 rezerv, target_met=True olmalı. Bu mühendislik pilotu otomatik kalite kanıtıdır; bağımsız insan ground-truth'u veya klinik kamera ölçümü değildir.
 
 03–08 sırasıyla çalıştırılır. Yeni deney kimliği eski çıktıların üzerine yazmaz. 08 formatted_tables dizini sunum kopyalarını, ham CSV'ler tam hassasiyeti saklar. A0–A3 karşılaştırması genel ve kişi-makro MAE yönlerini, eşit sonuçları ve olumsuz sonuçları gösterir. U ile gerçek hatanın ilişkisi, ayrı anatomik gösterge/profil ve birim kırılımları, tahmin/referans bozunumları ve geçersiz senaryolar raporlanır. Sentetik kamera kontrolü gerçek B verisi değildir.
 

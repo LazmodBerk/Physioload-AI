@@ -111,9 +111,10 @@ olarak bölünür; birleşik kişi dağılımı 8/4/4'tür.
   etiket unknown kalır; adsız geometri grupları semantik hedefe sayılmaz.
 - `PHYSIOLOAD_STUDY_MODE=engineering_design`: 03'ü 02 sonunda üretilen kanıtlı
   150 karelik `data/processed/v1/prevalidation_selection.csv` ile sınırlar.
-  Uzun 02 taraması daha önce tamamlandıysa ortam hücresi ile 02'nin son
-  "Kanıtlı ön doğrulama" hücresini çalıştırmak yeterlidir. Bu hücre kanıt
-  uydurmaz; boş JSON şablonlarını `users/berk-can/outputs/figures/v1/reference_review` altında üretir.
+  Uzun 02 taraması daha önce tamamlandıysa 02a'nın ortam ve otomatik seçim
+  hücreleri yeterlidir. Yönelim kalibre 3B referans/kamera geometrisinden,
+  RGB tutarlılığı MediaPipe ile hesaplanır; elle kare etiketlemek gerekmez.
+  Bu otomatik seçim mühendislik pilotudur, bağımsız insan ground-truth'u değildir.
 - `PHYSIOLOAD_STATIC_PROTOCOL` ve `PHYSIOLOAD_QUALITY_PROTOCOL`: isteğe
   bağlı JSON ayarları. YAML notebook varsayılanlarını belgeler, otomatik
   yüklenmez. Açık geliştirme onayı ve gerekçe olmadan pilot durum korunur.
@@ -246,19 +247,27 @@ Kalıcı veri kategorileri `PhysioLoad_AI_Project/data/{metadata,interim,process
 
 ## Önceki 02 çalışmasını kullanma
 1. Ham v2 runtime cache erişilebilir olmalı (gerekiyorsa 01'i çalıştır).
-2. Mevcut data/interim/v1/static_frames.csv ve validated_reference_landmarks.csv varsa 02'nin yalnız ortam ve son kanıtlı ön doğrulama hücresini çalıştır.
-3. users/berk-can/outputs/figures/v1/reference_review/anatomical_lr_r3/frame_evidence_queue.csv ve frame_evidence/*.jpg incelenir. Her JPG sol tarafta RGB, sağda referans overlay. JSON şablonları kare anahtarına özgüdür; reviewer, method, review_path, review_sha256, gerçek açıklama ve ilgili doğrulama alanları doldurulmadan kayıt sayılmaz. Kamera görünümü ve düzlem bilgisi ham RGB/kamera metadatasına dayanmalı, referans koordinatları karar girdisi olmamalı. Semantik duruş etiketleri gerçek duruşlara dayanır. Onaylanamayan kayıtları false bırak.
-4. Şablonların kopyalarını kullanabilir veya doğrudan doldurabilirsin; PHYSIOLOAD_CAMERA_VIEW_MAP ve PHYSIOLOAD_POSE_LABEL_MAP ile yolları ver. Yeniden yalnız son hücreyi çalıştır. Fit3D dahil doğrulanmış adayların seçilen referans koordinatları yeniden üretilir; başarılı ve başarısız kayıtlar ayrı CSV olur. Review limit daha fazla aday gerekirse artırılır. 150 hedefi + önceden belirlenen 50 rezerv hata değerlerine bakılmadan seçilir.
-5. prevalidation_coverage.csv hedef karşılanmışsa 03–08 çalıştır. Model başarısızlıkları gizlenmez; 08 en az üç ortak açı ve geçerli kapsamı yeniden kontrol eder. 02 ağır tarama yeniden gerektiğinde imzalı çoklu tablo checkpoint'i kullanılır; önceki tarama sonuçlarını silme. Onaysız statik eşikler fixed_pilot kalır; pilot bağımsız test değildir.
+2. `data/interim/v1/static_frames.csv` varsa 02a'nın ortam ve otomatik seçim hücrelerini çalıştır. r3 referans dosyaları zaten varsa yenileme hücresini atla.
+3. `automatic_view_labels.csv` açı, beşli görünüm sınıfı, duruş, RGB–referans RMSE/güven ve her eleme nedenini saklar. Sınıra 5° yakın kareler seçilmez.
+4. `prevalidation_coverage.csv` içinde `target_met=True` değilse önce `PHYSIOLOAD_AUTO_LABEL_LIMIT` değerini artır. Kalite eşiklerini sonuçlara bakarak gevşetme. Manuel panel yalnız isteğe bağlı geri dönüştür.
+5. Hedef karşılanmışsa 03–08'i çalıştır. Model başarısızlıkları gizlenmez; 08 en az üç ortak açı ve geçerli kapsamı yeniden kontrol eder. Otomatik pilot bağımsız insan ground-truth'u veya final test değildir.
 6. 08 G1–G10 tasarım/teknik/deney kanıtı ayrımını, H1–H6 ve AS/HP raporlarını üretir. Sentetik test gerçek biyomekanik doğruluk değildir. Ana deney için geliştirmede gerekçeli statik ve kalite protokolü kilidi gerekir; final bağımsız test ancak bu koşullarda raporlanır.
 
 İlerleme terminal ASCII, sonuç tabloları Jupyter/Pandas. Lisanslı görüntüler ve kanıt dosyaları Git'e eklenmez. 
 
 Statik tarama checkpoint ve geçmişi `data/interim/v1/` altında; poz çıkarım checkpoint'leri `users/berk-can/models/checkpoints/v1/<experiment_id>/pose_checkpoint/` altında. Taşınan kanıt JSON dosyalarındaki eski mutlak review_path değerleri kaynak silinmeden çalışabilir; kaynak silinecekse inceleme yolunu ve dosya özetini doğrulayın. Ham arşiv ve runtime v2 cache değişmez.
 
-## 02a — Manuel referans incelemesi
+## 02a — Otomatik yönelim ve referans tutarlılığı
 
-02'nin mevcut inceleme görsellerini kullanan yardımcı notebook: `notebooks/02a_reference_validation.ipynb`. 02 sonrasında, 03 öncesinde açın; [adım adım kullanım](docs/reference-review.md). 9 ana notebook korunur; doğrulama paneli ayrı yardımcı notebooktur.
+`notebooks/02a_reference_validation.ipynb`, 02'nin statik adaylarını otomatik
+olarak tarar. Gövde yönelimi kalibre 3B omuz/kalça ve kamera geometrisinden
+0–180° hesaplanır; MediaPipe yalnız RGB–referans izdüşüm tutarlılığını denetler.
+Sınıflar `[0,22.5)` ön, `[22.5,67.5)` ön çapraz, `[67.5,112.5)` yan,
+`[112.5,157.5)` arka çapraz ve `[157.5,180]` arkadır. Sınıra 5° yakın,
+düşük güvenli veya yüksek hizalama hatalı kareler otomatik elenir.
+Sonuç `automatic_view_labels.csv` dosyasına gerekçesiyle yazılır. Manuel
+panel yalnız otomatik hedefin dolmadığı isteğe bağlı geri dönüştür;
+[adım adım kullanım](docs/reference-review.md).
 
 ### Fit3D sağ-sol referans düzeltmesi (fit3d_lr_r2)
 
