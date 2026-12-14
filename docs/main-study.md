@@ -27,12 +27,15 @@ Onaylı quality_approval.json aynı kaldığı sürece 03–08 yeniden sırayla 
 
 ## 3. Ana deney
 
+**Otomatik hazırlama (yeni, önerilen):** aşağıdaki PHYSIOLOAD_PROCESSED_VERSION değerini `v2_main_auto` seçin. 02b'nin otomatik öneri hücresi referans kamera XYZ'den ön/arka/yan/çapraz yönelimi, frontal düzlem sapmasını ve güvenli duruş önerilerini çıkarır; 1000 adaylık ön seçim oluşturur. Bu etiketler ön doğrulama gerektirir. RGB hizalaması, örtülme ve bağımsız diz karşılaştırılabilirliği kontrolü otomatik varsayılmaz. Yeni geometrik kurallar ve açı sınırları danışmanla geliştirme verisinde doğrulanmalıdır. Nihai seçim onaylı havuzdan deterministik tam 1000 kare alır; dört görünüm yoksa tamamlanmış sayılmaz. Referans sapma alanları çalışma zamanı B alanlarından ayrıdır. Yeni koşu için mevcut başarılı seçimi değiştirmek yerine `v2_main_auto_...` kullanın. Otomatik sonuçlar bilimsel doğrulama değildir.
+
+
 Aşağıdaki ayarları her ana deney notebookunun ilk ortam hücresinden önce çalıştırın. LOCK yolunu 06'nın gerçek çıktısına göre ayarlayın.
 
     import os
     from pathlib import Path
     ROOT = Path("/content/drive/MyDrive/PhysioLoad_AI_Project")
-    os.environ["PHYSIOLOAD_PROCESSED_VERSION"] = "v1_main"
+    os.environ["PHYSIOLOAD_PROCESSED_VERSION"] = "v2_main_auto"
     os.environ["PHYSIOLOAD_STUDY_MODE"] = "main"
     os.environ.pop("PHYSIOLOAD_QUALITY_PROTOCOL", None)
     os.environ["PHYSIOLOAD_STATIC_PROTOCOL"] = str(ROOT/"research_protocols/static_approval.json")
@@ -55,3 +58,12 @@ Sıra: 00_environment_check → 01_dataset_inventory → 02_static_frame_selecti
 - experiment_provenance.json / physioload_a0_a4_report.html / formatted_tables/
 
 Ana deneyde eşikler yeniden fit edilmez. Kişi çakışması, kod sürümü, paket sürümü, model ağırlığı ve seçilmiş referansların bütünlüğü denetlenir. A3 üstünlük göstermese bile sonuç bilimsel olarak geçerlidir. Bu düzenleme yazılım akışıdır; gerçek 1000 referanslı görüntü, bağımsız B verisi, danışman onayı ve çalıştırılmış test sonucu yerine geçmez.
+
+### Otomatik hazırlama çıktıları
+
+- reference_review/automatic_reference_proposals.csv: kamera yönelimi, frontal sapma ve kaynak, duruş önerisi, belirsizlik nedeni, kanıt SHA256.
+- reference_review/provisional_1000.csv: otomatik ön seçim; onaylı deney verisi değildir.
+- main_selection.csv: yalnız uygunluğu doğrulanmış ve dengeli seçilmiş 1000 kare; referans açıları ayrı alanlarda, runtime B kapalı.
+- main_selection_coverage.csv: mevcut ana deney koşulları ve four_view_target_met.
+
+Pilot sonuçları ve mevcut 06a B kararı değişmez. Her kare için bağımsız RGB doğrulaması gereken durumlarda paneli kullanın. Gerekli kanıt olmadığında yeni B ağırlığı fit etmeyin.
