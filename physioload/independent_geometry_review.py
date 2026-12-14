@@ -63,8 +63,12 @@ def load_geometry_records(session):
     if payload.get("schema") != 1:
         raise ValueError("Unknown geometry review schema")
     valid = {}
+    # Journals retain reviews across queue rebuilds; only current reviewable
+    # frames can be revalidated. Keep historical records on disk unchanged.
+    active_keys = set(session.rows.key)
     for key, record in payload["records"].items():
-        if (key not in session.records or not session.eligible(session.records[key])
+        if (key not in active_keys or key not in session.records
+                or not session.eligible(session.records[key])
                 or record.get("method") != METHOD or not record.get("reviewer")
                 or not record.get("notes") or record.get("bilateral") not in {"yes", "no", "unknown"}):
             continue

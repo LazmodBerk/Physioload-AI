@@ -75,3 +75,35 @@ def test_unjustified_bilateral_is_blocked(review):
     directory, key, _ = review
     with pytest.raises(ValueError):
         ReviewSession(directory).save(key, **choices(plane="unknown"))
+
+
+def test_geometry_review_ignores_old_queue_keys_without_deleting_records(review, monkeypatch):
+    from physioload import independent_geometry_review as geometry
+
+    directory, key, _ = review
+    session = ReviewSession(directory)
+    session.save(key, **choices())
+    stale = "Fit3D::old.mp4::10"
+    session.records[stale] = dict(session.records[key])
+    good = dict(method=geometry.METHOD, reviewer="reviewer", notes="observed",
+                bilateral="yes", evidence_sha256="source", rgb_sha256="rgb")
+    path = directory / geometry.REVIEW_FILENAME
+    path.write_text(json.dumps({"schema": 1, "records": {stale: good, key: good}}))
+    before = path.read_bytes()
+    called = []
+
+    def evidence(current_session, current_key):
+        called.append(current_key)
+        # Match the original failure if an obsolete frame reaches evidence().
+        current_session.evidence(current_key)
+        return b"rgb", "source", "rgb"
+
+    monkeypatch.setattr(geometry, "rgb_only_evidence", evidence)
+    assert geometry.load_geometry_records(session) == {key: good}
+    assert called == [key]
+    assert path.read_bytes() == before
+
+    # A current frame still must pass both hash checks.
+    monkeypatch.setattr(geometry, "rgb_only_evidence", lambda *_: (b"rgb", "source", "different"))
+    assert geometry.load_geometry_records(session) == {}
+    assert path.read_bytes() == before
