@@ -68,12 +68,8 @@ def build_main_queue(env, limit=2500):
     queue_path = env.reference_review_dir / "frame_evidence_queue.csv"
     if queue_path.exists():
         limit = max(int(limit), len(pd.read_csv(queue_path)))
-    from physioload.auto_main_selection import is_auto_version, ranked_evidence_queue
-    ordered = (ranked_evidence_queue(frames, env.reference_review_dir, int(limit))
-               if is_auto_version(env.processed_version) else None)
     build_evidence_templates(frames, env.reference_review_dir, limit=int(limit),
-        maximum_error=protocol["max_projection_error_px"], splits=("train","validation","test"),
-        ordered_frames=ordered)
+        maximum_error=protocol["max_projection_error_px"], splits=("train","validation","test"))
     session = ReviewSession(env.reference_review_dir)
     # Reuse only byte-identical development evidence. Test rows cannot be imported.
     old_dir = env.with_version("v1").reference_review_dir
@@ -168,42 +164,19 @@ def prepare_main_selection(env):
         except (ValueError, OSError, KeyError, IndexError, TypeError, cv2.error) as exc:
             failures.append(dict(image_id=row.image_id, sample_frame=row.sample_frame, reason=str(exc)))
     final = selected.loc[valid].copy()
-    from physioload.auto_main_selection import (is_auto_version, balanced_pick,
-        attach_reference_metadata, automatic_coverage_ok, view_coverage)
-    auto_mode = is_auto_version(env.processed_version)
-    if auto_mode:
-        audited = attach_reference_metadata(final, session)
-        audited.to_csv(env.metrics_dir / "main_reference_view_audit.csv", index=False)
-        final = balanced_pick(audited[audited.reference_view_usable.eq(True)].copy())
-        valid = final.index.tolist()
-        view_coverage(final).to_csv(env.metrics_dir / "main_five_view_coverage.csv", index=False)
-
     # Require exact subject split even when pilot and main share development people.
     assert_subject_disjoint(final)
     refs = pd.DataFrame(rows, columns=KEY+["landmark","x","y","observed"])
-    if auto_mode:
-        refs = refs.merge(final[KEY], on=KEY, how="inner", validate="many_to_one")
     if refs.duplicated(KEY+["landmark"]).any():
         raise ValueError("Duplicate reference landmarks")
     coverage = main_coverage(final)
-    if auto_mode:
-        coverage["five_view_target_met"] = automatic_coverage_ok(final)
-        coverage["target_met"] = coverage.target_met & coverage.five_view_target_met
     selected["eligible_review"] = candidate
     selected["included_main"] = selected.index.isin(valid)
     selected.to_csv(env.metrics_dir / "main_candidate_audit.csv", index=False)
     pd.DataFrame(failures, columns=KEY+["reason"]).to_csv(env.metrics_dir / "main_projection_failures.csv", index=False)
     coverage.to_csv(env.metrics_dir / "main_selection_coverage.csv", index=False)
-    if auto_mode and (env.processed_dir / "main_selection_status.json").exists():
-        previous = json.loads((env.processed_dir / "main_selection_status.json").read_text())
-        if previous.get("target_met"):
-            if not bool(coverage.target_met.iloc[0]):
-                raise ValueError("Frozen selection no longer satisfies coverage; use a new version.")
-            for filename, table in (("main_selection.csv", final), ("main_reference_landmarks.csv", refs)):
-                existing = env.processed_dir / filename
-                if not existing.is_file() or existing.read_bytes() != table.to_csv(index=False).encode("utf-8"):
-                    raise ValueError("Frozen automatic selection differs; use a new v2_main_auto_5view_* version.")
     if not bool(coverage.target_met.iloc[0]):
+        # Invalidate any stale success marker; keep prior files for audit.
         atomic_json(env.processed_dir / "main_selection_status.json", {"target_met":False})
         return coverage
     final.to_csv(env.processed_dir / "main_selection.csv", index=False)
@@ -229,8 +202,7 @@ def validate_main_inputs(env):
         raise ValueError("02b main seçim hedefi veya dosya bütünlüğü sağlanmadı.")
     selected = pd.read_csv(env.processed_dir/"main_selection.csv")
     assert_subject_disjoint(selected)
-    from physioload.auto_main_selection import is_auto_version, automatic_coverage_ok
-    if not bool(main_coverage(selected).target_met.iloc[0]) or (is_auto_version(env.processed_version) and not automatic_coverage_ok(selected)):
+    if not bool(main_coverage(selected).target_met.iloc[0]):
         raise ValueError("Ana deney kapsamı yetersiz.")
     return selected
 
