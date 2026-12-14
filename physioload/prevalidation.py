@@ -337,6 +337,7 @@ def prepare_prevalidation(
     target: int = 150,
     seed: int = 42,
     reserve: int = 50,
+    automatic: bool = False,
 ) -> PrevalidationResult:
     """Mevcut 02 CSV'lerinden ön doğrulama seçimini günceller."""
 
@@ -355,6 +356,8 @@ def prepare_prevalidation(
     queue_path = env.reference_review_dir / "frame_evidence_queue.csv"
     from physioload.design_extended import is_extended, coverage_table
     extended = is_extended(env.processed_version)
+    if automatic and not extended:
+        raise ValueError("Automatic screening is restricted to the extended design pilot")
     review_limit = int(__import__("os").environ.get("PHYSIOLOAD_REVIEW_LIMIT", "1200" if extended else "300"))
     if queue_path.is_file():
         review_limit = max(review_limit, len(pd.read_csv(queue_path)))
@@ -372,7 +375,31 @@ def prepare_prevalidation(
         root = (env.reference_review_dir / "frame_evidence").resolve()
         return {k: v for k, v in records.items() if isinstance(v, dict)
                 and Path(str(v.get("review_path") or ".")).resolve().parent == root}
-    enriched = apply_validation_evidence(frames, current_records(camera_map_path), current_records(pose_map_path))
+    camera_records, pose_records = current_records(camera_map_path), current_records(pose_map_path)
+    automatic_records = {}
+    if automatic:
+        from physioload.reference_review import ReviewSession
+        from physioload.design_auto_review import screen_queue, screen_maps
+        screen_session = ReviewSession(env.reference_review_dir)
+        automatic_records = screen_queue(screen_session, frames, maximum_error)
+        auto_cameras, auto_poses = screen_maps(automatic_records)
+        # Human decisions, including rejections, always override the machine.
+        manual_keys = set(screen_session.records)
+        camera_records = {**auto_cameras, **{k:v for k,v in camera_records.items() if k in manual_keys}}
+        pose_records = {**auto_poses, **{k:v for k,v in pose_records.items() if k in manual_keys}}
+    enriched = apply_validation_evidence(frames, camera_records, pose_records)
+    if automatic:
+        keys = enriched.image_id.astype(str)+"::"+enriched.sample_frame.astype(int).astype(str)
+        enriched["automatic_screen_status"] = keys.map(lambda k: automatic_records.get(k,{}).get("status","not_screened"))
+        enriched["selection_review_source"] = keys.map(lambda k: "manual" if k in manual_keys else
+            ("automatic_screen" if automatic_records.get(k,{}).get("status")=="screen_pass" else "unreviewed"))
+        enriched.loc[enriched.selection_review_source.eq("automatic_screen") & enriched.pose_label_verified,
+                     "pose_label_source"] = "automatic_reference_rgb_screen"
+        audit_rows = [dict(key=k, **{x:r.get(x) for x in ("status","alignment","visibility","plane","bilateral","pose","view","notes",
+                     "median_normalized_distance","max_normalized_distance","person_score","device")})
+                      for k,r in automatic_records.items()]
+        env.metrics_dir.mkdir(parents=True,exist_ok=True)
+        pd.DataFrame(audit_rows).to_csv(env.metrics_dir/"automatic_review_screen.csv",index=False)
     # Independently reviewed geometry is joined by the same hash-verified frame
     # identity; neither reference landmarks nor reference errors enter risk.
     from physioload.reference_review import ReviewSession
@@ -443,6 +470,14 @@ def prepare_prevalidation(
         coverage["four_target_poses_met"] = set(("standing","arms_raised","seated","squat")) <= set(selected.pose_label)
         coverage["validation_people_met"] = selected.loc[selected.split.eq("validation"),"subject_id"].nunique() >= 3
         coverage["target_met"] = bool(coverage["target_met"] and coverage["validation_people_met"])
+        if automatic:
+            from physioload.design_auto_review import audit_selection
+            coverage.update(audit_selection(selected,reserve_rows,screen_session,automatic_records,env.metrics_dir))
+            coverage["automatic_screen_pass"] = sum(r.get("status")=="screen_pass" for r in automatic_records.values())
+            coverage["automatic_screen_pending"] = sum(r.get("status")!="screen_pass" for r in automatic_records.values())
+            coverage["automatic_selected"] = int(selected.selection_review_source.eq("automatic_screen").sum())
+        else:
+            coverage["automatic_audit_met"] = False
     coverage["reserve_target"] = int(reserve)
     coverage["reserve_images"] = int(len(reserve_rows))
     coverage["reserve_met"] = bool(len(reserve_rows) >= reserve)

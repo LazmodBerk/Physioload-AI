@@ -5,7 +5,7 @@ from IPython.display import display
 from physioload.reference_review import POSES, VIEWS, ReviewSession
 
 
-def show_review_panel(session: ReviewSession, suggestions=None):
+def show_review_panel(session: ReviewSession, suggestions=None, priority_keys=()):
     reference_mode = suggestions is not None
     suggestions = {} if suggestions is None else suggestions.set_index("key").to_dict("index")
     if reference_mode:
@@ -40,6 +40,7 @@ def show_review_panel(session: ReviewSession, suggestions=None):
     save = w.Button(description="Kaydet ve ilerle", button_style="success")
     export = w.Button(description="JSON haritalarını üret", button_style="info")
     state = {"key": None}
+    priority_keys = set(priority_keys)
 
     def message(value, error=False):
         feedback.value = '<span style="color:'+("#b91c1c" if error else "#15803d")+'">'+html.escape(str(value))+'</span>'
@@ -88,6 +89,15 @@ def show_review_panel(session: ReviewSession, suggestions=None):
             degree.value = "" if current.get("deviation_deg") is None else str(current["deviation_deg"])
             basis.value = current.get("deviation_basis","")
             notes.value = current.get("notes","")
+            if reference_mode and suggestion.get("screen_notes"):
+                heading.value += "<br>Otomatik ön eleme: " + html.escape(str(suggestion["screen_notes"]))
+                heading.value += "<br>Çift taraf RGB önerisi: " + html.escape(str(suggestion.get("screen_bilateral","unknown")))
+                if not current:
+                    for field, widget in (("alignment", alignment), ("visibility", visibility), ("plane", plane)):
+                        proposed = suggestion.get("screen_"+field)
+                        if proposed in {"yes","no","unknown"}:
+                            widget.value = proposed
+                    notes.value = "Otomatik öneri: " + str(suggestion["screen_notes"]) + "\nİnsan gözlemi: "
             message("Kayıtlı karar; değiştirebilirsin." if current else "Henüz incelenmedi.")
         except Exception as exc:
             image.value = b""
@@ -98,26 +108,30 @@ def show_review_panel(session: ReviewSession, suggestions=None):
 
     def first_pending(_=None):
         for i,key in enumerate(session.rows.key,1):
-            if key not in session.records:
+            if key not in session.records and (not priority_keys or key in priority_keys):
                 if index.value == i:
                     load()
                 else:
                     index.value = i
                 return
-        message("Kuyruktaki bütün kareler incelendi. Son hücreyi çalıştırabilirsin.")
+        message("Öncelikli denetim kareleri incelendi. Son hücreyi çalıştırabilirsin.")
 
     def save_review(_):
         if state["key"] is None:
             return
         try:
             key = state["key"]
+            if reference_mode and notes.value.startswith("Otomatik öneri:") and not notes.value.rsplit("İnsan gözlemi:",1)[-1].strip():
+                raise ValueError("Denetimde kısa gerçek insan gözlemi ekleyin.")
             session.save(key, reviewer=reviewer.value, alignment=alignment.value,
                          pose=pose.value, view=view.value, visibility=visibility.value,
                          plane=plane.value, bilateral=bilateral.value, notes=notes.value,
                          deviation=degree.value, deviation_basis=basis.value,
                          reference_suggestion=suggestions.get(key, {}) if reference_mode else None)
             refresh()
-            if index.value < index.max:
+            if priority_keys:
+                first_pending()
+            elif index.value < index.max:
                 index.value += 1
                 message("Önceki karar Drive'a kaydedildi.")
             else:
