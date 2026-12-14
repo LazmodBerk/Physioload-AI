@@ -39,3 +39,7 @@ Ham CSV tam hassasiyetle kalır. Sunum tablolarında açı, süre ve diğer sır
 ## Çalıştırma
 
 Yeni kernel; aynı Drive kökü ve v1 işlenmiş veri, ham v2. PHYSIOLOAD_STUDY_MODE=engineering_design. Mevcut 00 ortamı ve 01/02/02a kanıtları kullanılabilir. 00 kontrol; 01 sadece ham veri yoksa; 02 ve 02a mevcut geçerli seçim ve hash doğrulanmış inceleme varsa yeniden çalıştırılmaz. 03–08 tamamını sırayla çalıştır. Yeni tasarım deney kimliği eski pilotu silmez. 08 raporunda semester_design_scope.csv, formatted_tables/index.csv ve experiment_provenance.json kontrol edilir. Ana deney, bağımsız test, nihai eşik kilidi, model geliştirme/eğitim ve final prototipi 15–28. haftalara bırakılır.
+
+## Genişletilmiş ayrı pilot (isteğe bağlı)
+
+Bkz. [v1_design_extended çalışma kılavuzu](extended-design.md). Eski v1 sonuçları değişmez.

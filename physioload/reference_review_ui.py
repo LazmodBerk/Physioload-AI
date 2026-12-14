@@ -5,7 +5,8 @@ from IPython.display import display
 from physioload.reference_review import POSES, VIEWS, ReviewSession
 
 
-def show_review_panel(session: ReviewSession):
+def show_review_panel(session: ReviewSession, suggestions=None):
+    suggestions = {} if suggestions is None else suggestions.set_index("key").to_dict("index")
     options = [("Belirsiz", "unknown"), ("Uygun / evet", "yes"), ("Uygun değil / hayır", "no")]
     layout = w.Layout(width="100%")
     image = w.Image(format="jpeg", layout=layout)
@@ -56,7 +57,14 @@ def show_review_panel(session: ReviewSession):
                 reviewer.value = current["reviewer"]
             for field, widget in (("alignment",alignment),("visibility",visibility),("pose",pose),
                                   ("view",view),("plane",plane),("bilateral",bilateral)):
-                widget.value = current.get(field,"unknown")
+                suggestion = suggestions.get(key, {})
+                default = suggestion.get("auto_"+field,"unknown") if field in {"pose","view"} else "unknown"
+                widget.value = current.get(field,default)
+            suggestion = suggestions.get(key,{})
+            if suggestion.get("reference_view_basis") and suggestion.get("auto_view") != "unknown":
+                heading.value += "<br>Referans önerisi (onay değil): " + html.escape(
+                    f"{VIEWS.get(suggestion['auto_view'], 'Belirsiz')} | {suggestion['reference_torso_bearing_deg']:.2f}°"
+                    + (" | sınıra yakın, kontrol et" if suggestion.get("reference_view_boundary_review") else ""))
             degree.value = "" if current.get("deviation_deg") is None else str(current["deviation_deg"])
             basis.value = current.get("deviation_basis","")
             notes.value = current.get("notes","")

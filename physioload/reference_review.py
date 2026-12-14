@@ -22,7 +22,7 @@ POSES = {
     "unknown": "Belirsiz",
 }
 VIEWS = {"front": "Önden", "side": "Yandan", "back": "Arkadan",
-         "oblique": "Çapraz", "unknown": "Belirsiz"}
+         "oblique": "Çapraz (eski)", "front_oblique": "Ön çapraz", "back_oblique": "Arka çapraz", "unknown": "Belirsiz"}
 METHOD = "manual_frame_rgb_reference_overlay_review_v1"
 
 

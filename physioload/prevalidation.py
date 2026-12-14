@@ -164,6 +164,7 @@ def balanced_prevalidation_subset(
     min_views: int = 2,
     seed: int = 42,
     reserve: int = 0,
+    extended: bool = False,
 ) -> tuple[pd.DataFrame, dict[str, Any], pd.DataFrame]:
     """Train/validation havuzundan deterministik, katmanlı bir pilot seçer."""
 
@@ -197,6 +198,14 @@ def balanced_prevalidation_subset(
         selected = eligible.drop(columns=["reference_available"], errors="ignore")
         return selected, _coverage(selected, target, min_subjects, min_poses, min_views), missing
 
+    if extended:
+        from physioload.design_extended import balanced_pick
+        main = balanced_pick(eligible, target, seed)
+        rest = eligible.merge(main[KEY].assign(_main=True), on=KEY, how="left")
+        rest = rest[rest._main.isna()].drop(columns="_main")
+        reserve_rows = balanced_pick(rest, reserve, seed+1) if reserve else rest.iloc[:0]
+        selected = pd.concat([main,reserve_rows],ignore_index=True).drop(columns="reference_available")
+        return selected, _coverage(main, target, min_subjects, min_poses, min_views), missing
     eligible["_random"] = np.random.default_rng(seed).random(len(eligible))
     eligible = eligible.sort_values(
         ["dataset", "subject_id", "pose_label", "view_label", "split", "_random", "image_id", "sample_frame"],
@@ -264,7 +273,10 @@ def build_evidence_templates(frames, destination, *, limit=300, maximum_error=10
     camera_entries = load_evidence_map(camera_path) if camera_path.exists() else {}
     pose_entries = load_evidence_map(pose_path) if pose_path.exists() else {}
     review_rows = []
-    for row in tqdm(_balanced_queue(frames, limit, splits=splits).itertuples(index=False), desc="02 | Kare kanıtı", unit="kare"):
+    from physioload.design_extended import is_extended, ranked_queue
+    extended = is_extended(__import__("os").environ.get("PHYSIOLOAD_PROCESSED_VERSION", "v1"))
+    queue = ranked_queue(frames, destination, limit) if extended else _balanced_queue(frames, limit, splits=splits)
+    for row in tqdm(queue.itertuples(index=False), desc="02 | Kare kanıtı", unit="kare"):
         key = f"{row.image_id}::{int(row.sample_frame)}"
         token = hashlib.sha256(key.encode()).hexdigest()[:24]
         path = review_dir / f"{token}.jpg"
@@ -341,7 +353,9 @@ def prepare_prevalidation(
     manifest = read_manifest(env.interim_dir / ("static_protocol_" + REFERENCE_MAPPING_REVISION)) or {}
     maximum_error = float(manifest.get("params", {}).get("max_projection_error_px", 10.0))
     queue_path = env.reference_review_dir / "frame_evidence_queue.csv"
-    review_limit = int(__import__("os").environ.get("PHYSIOLOAD_REVIEW_LIMIT", "300"))
+    from physioload.design_extended import is_extended, coverage_table
+    extended = is_extended(env.processed_version)
+    review_limit = int(__import__("os").environ.get("PHYSIOLOAD_REVIEW_LIMIT", "1200" if extended else "300"))
     if queue_path.is_file():
         review_limit = max(review_limit, len(pd.read_csv(queue_path)))
     build_evidence_templates(frames, env.reference_review_dir, limit=review_limit, maximum_error=maximum_error)
@@ -407,11 +421,25 @@ def prepare_prevalidation(
             failures.append({"image_id":row.image_id,"sample_frame":row.sample_frame,"reason":str(exc)})
     references = pd.DataFrame(rows,columns=KEY+["landmark","x","y","observed"])
     pool, _, missing = balanced_prevalidation_subset(
-        enriched, references, target=target, seed=seed, reserve=reserve,
+        enriched, references, target=target, seed=seed, reserve=reserve, extended=extended,
     )
     selected = pool.iloc[:target].copy()
     reserve_rows = pool.iloc[target:target + reserve].copy()
     coverage = _coverage(selected, target, 5, 3, 2)
+    if extended:
+        # B is deliberately unavailable in this design experiment. Reference angles
+        # are saved in proposals, never in independent view_deviation fields.
+        for table in (selected, reserve_rows):
+            table["view_deviation_deg"] = np.nan
+            table["view_deviation_source"] = "unavailable"
+            table["view_deviation_basis"] = ""
+        env.metrics_dir.mkdir(parents=True, exist_ok=True)
+        coverage_table(selected,target).to_csv(env.metrics_dir/"extended_design_main_balance.csv",index=False)
+        coverage_table(reserve_rows,reserve).to_csv(env.metrics_dir/"extended_design_reserve_balance.csv",index=False)
+        coverage["five_views_met"] = set(("front","front_oblique","side","back_oblique","back")) <= set(selected.view_label)
+        coverage["four_target_poses_met"] = set(("standing","arms_raised","seated","squat")) <= set(selected.pose_label)
+        coverage["validation_people_met"] = selected.loc[selected.split.eq("validation"),"subject_id"].nunique() >= 3
+        coverage["target_met"] = bool(coverage["target_met"] and coverage["validation_people_met"])
     coverage["reserve_target"] = int(reserve)
     coverage["reserve_images"] = int(len(reserve_rows))
     coverage["reserve_met"] = bool(len(reserve_rows) >= reserve)
