@@ -383,6 +383,9 @@ def prepare_prevalidation(
         screen_session = ReviewSession(env.reference_review_dir)
         automatic_records = screen_queue(screen_session, frames, maximum_error)
         auto_cameras, auto_poses = screen_maps(automatic_records)
+        manual_only = __import__("os").environ.get("PHYSIOLOAD_EXTENDED_MANUAL_ONLY","0") == "1"
+        if manual_only:
+            auto_cameras, auto_poses = {}, {}
         # Human decisions, including rejections, always override the machine.
         manual_keys = set(screen_session.records)
         camera_records = {**auto_cameras, **{k:v for k,v in camera_records.items() if k in manual_keys}}
@@ -392,7 +395,7 @@ def prepare_prevalidation(
         keys = enriched.image_id.astype(str)+"::"+enriched.sample_frame.astype(int).astype(str)
         enriched["automatic_screen_status"] = keys.map(lambda k: automatic_records.get(k,{}).get("status","not_screened"))
         enriched["selection_review_source"] = keys.map(lambda k: "manual" if k in manual_keys else
-            ("automatic_screen" if automatic_records.get(k,{}).get("status")=="screen_pass" else "unreviewed"))
+            ("automatic_screen" if k in auto_cameras else "unreviewed"))
         enriched.loc[enriched.selection_review_source.eq("automatic_screen") & enriched.pose_label_verified,
                      "pose_label_source"] = "automatic_reference_rgb_screen"
         audit_rows = [dict(key=k, **{x:r.get(x) for x in ("status","alignment","visibility","plane","bilateral","pose","view","notes",

@@ -34,3 +34,27 @@ def test_maps_no_manual_or_bilateral_claim():
     assert c["yes"]["reviewer"]=="automatic_screen_not_human"
     assert not c["yes"]["bilateral_comparable"]
     assert "deviation_deg" not in c["yes"]
+
+
+def test_audit_lock_preserves_disagreement_and_extends(tmp_path):
+    import pandas as pd
+    from types import SimpleNamespace
+    from physioload.design_auto_review import audit_selection, AUDIT
+    from physioload.reference_review import ReviewSession
+    rows = pd.DataFrame([dict(image_id=f"f{i}", sample_frame=0, dataset="Fit3D",
+        subject_id=f"s{i%5}", trial_id="t", camera_id="c", split="train",
+        pose_label="standing", view_label="front", selection_review_source="automatic_screen")
+        for i in range(32)])
+    records = {f"f{i}::0":dict(status="screen_pass",fingerprint=f"fp{i}",review_sha256=f"h{i}",
+                                  pose="standing",view="front") for i in range(32)}
+    manual = {"f0::0":dict(alignment="no",visibility="yes",plane="yes",
+                           pose="standing",view="front",review_sha256="h0")}
+    session = SimpleNamespace(records=manual,eligible=ReviewSession.eligible)
+    first = audit_selection(rows.iloc[:1],rows.iloc[:0],session,records,tmp_path)
+    assert first["automatic_audit_reviewed"]==1 and not first["automatic_audit_met"]
+    second = audit_selection(rows.iloc[1:],rows.iloc[:0],session,records,tmp_path)
+    audit = pd.read_csv(tmp_path/AUDIT)
+    assert second["automatic_audit_required"]==30
+    assert "f0::0" in audit.key.values
+    assert not bool(audit.loc[audit.key.eq("f0::0"),"agrees"].iloc[0])
+    assert not second["automatic_audit_met"]

@@ -188,6 +188,11 @@ def screen_queue(session, frames, maximum_error, checker_factory=RGBChecker):
                 active[key] = dict(status="review_required",alignment="unknown",visibility="unknown",
                     plane="unknown",bilateral="unknown",pose="unknown",view="unknown",
                     notes="Ön eleme girdisi eksik: "+str(exc))
+                records[key] = active[key]
+                dirty += 1
+                if dirty >= 10:
+                    atomic_json(path,{"schema":1,"records":records})
+                    dirty=0
                 continue
             if not meta or meta["reference_view_boundary_review"] or suggestion.get("auto_pose") not in POSES or suggestion.get("auto_pose") in {"unknown","other"}:
                 outcome = assess(reference,np.full_like(reference,np.nan),int(row.width),int(row.height),suggestion,0.)
@@ -237,10 +242,17 @@ def audit_selection(selected, reserve, session, records, metrics_dir):
     valid_lock = bool(lock["records"]) and all(
         records.get(a["key"],{}).get("fingerprint")==a["fingerprint"] for a in lock["records"])
     if not valid_lock:
-        required = balanced_pick(subset,min(AUDIT_SIZE,len(subset)),seed=2026) if len(subset) else subset
-        lock = {"records":[dict(key=r.key,scope=r.scope,dataset=r.dataset,pose=r.pose_label,view=r.view_label,
-                               fingerprint=records[r.key]["fingerprint"]) for r in required.itertuples(index=False)]}
-        atomic_json(lockpath,lock)
+        lock = {"records":[]}
+    # If the first selection was incomplete, extend rather than replace the
+    # original audit when more machine-passed candidates become available.
+    locked_keys = {a["key"] for a in lock["records"]}
+    remaining = subset[~subset.key.isin(locked_keys)]
+    need = min(AUDIT_SIZE-len(locked_keys),len(remaining))
+    if need > 0:
+        required = balanced_pick(remaining,need,seed=2026)
+        lock["records"].extend(dict(key=r.key,scope=r.scope,dataset=r.dataset,pose=r.pose_label,
+            view=r.view_label,fingerprint=records[r.key]["fingerprint"]) for r in required.itertuples(index=False))
+    atomic_json(lockpath,lock)
     rows = []
     for a in lock["records"]:
         r = records[a["key"]]
