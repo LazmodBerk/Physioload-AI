@@ -68,7 +68,7 @@ def show_review_panel(session: ReviewSession, suggestions=None):
                 bearing = suggestion.get("reference_torso_bearing_deg")
                 deviation = suggestion.get("reference_frontal_plane_deviation_deg")
                 heading.value += "<br>Otomatik referans önerisi (onay değil): " + html.escape(
-                    f"{suggestion.get('auto_view')} / {suggestion.get('auto_pose')} | yönelim {bearing:.2f}° | frontal sapma {deviation:.2f}°"
+                    f"{VIEWS.get(suggestion.get('auto_view'), 'Belirsiz')} / {POSES.get(suggestion.get('auto_pose'), 'Belirsiz')} | yönelim {bearing:.2f}° | frontal sapma {deviation:.2f}°" + (" | sınır yakınında: kontrol et" if suggestion.get("reference_view_boundary_review") else "")
                 )
             message("Kayıtlı karar; değiştirebilirsin." if current else "Henüz incelenmedi; otomatik önerileri ve RGB hizalamayı kontrol et.")
         except Exception as exc:

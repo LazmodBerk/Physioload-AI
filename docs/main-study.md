@@ -27,7 +27,7 @@ Onaylı quality_approval.json aynı kaldığı sürece 03–08 yeniden sırayla 
 
 ## 3. Ana deney
 
-**Otomatik hazırlama (yeni, önerilen):** aşağıdaki PHYSIOLOAD_PROCESSED_VERSION değerini `v2_main_auto` seçin. 02b'nin otomatik öneri hücresi referans kamera XYZ'den ön/arka/yan/çapraz yönelimi, frontal düzlem sapmasını ve güvenli duruş önerilerini çıkarır; 1000 adaylık ön seçim oluşturur. Bu etiketler ön doğrulama gerektirir. RGB hizalaması, örtülme ve bağımsız diz karşılaştırılabilirliği kontrolü otomatik varsayılmaz. Yeni geometrik kurallar ve açı sınırları danışmanla geliştirme verisinde doğrulanmalıdır. Nihai seçim onaylı havuzdan deterministik tam 1000 kare alır; dört görünüm yoksa tamamlanmış sayılmaz. Referans sapma alanları çalışma zamanı B alanlarından ayrıdır. Yeni koşu için mevcut başarılı seçimi değiştirmek yerine `v2_main_auto_...` kullanın. Otomatik sonuçlar bilimsel doğrulama değildir.
+**Otomatik hazırlama (yeni, önerilen):** aşağıdaki PHYSIOLOAD_PROCESSED_VERSION değerini `v2_main_auto_5view` seçin. 02b'nin otomatik öneri hücresi referans kamera XYZ'den ön/ön çapraz/yan/arka çapraz/arka yönelimi, frontal düzlem sapmasını ve güvenli duruş önerilerini çıkarır; 1000 adaylık ön seçim oluşturur. Bu etiketler ön doğrulama gerektirir. RGB hizalaması, örtülme ve bağımsız diz karşılaştırılabilirliği kontrolü otomatik varsayılmaz. Yeni geometrik kurallar ve açı sınırları danışmanla geliştirme verisinde doğrulanmalıdır. Nihai seçim onaylı havuzdan deterministik tam 1000 kare alır; beş görünüm yoksa tamamlanmış sayılmaz. Referans sapma alanları çalışma zamanı B alanlarından ayrıdır. Yeni koşu için mevcut başarılı seçimi değiştirmek yerine `v2_main_auto_5view_...` kullanın. Otomatik sonuçlar bilimsel doğrulama değildir.
 
 
 Aşağıdaki ayarları her ana deney notebookunun ilk ortam hücresinden önce çalıştırın. LOCK yolunu 06'nın gerçek çıktısına göre ayarlayın.
@@ -35,12 +35,12 @@ Aşağıdaki ayarları her ana deney notebookunun ilk ortam hücresinden önce �
     import os
     from pathlib import Path
     ROOT = Path("/content/drive/MyDrive/PhysioLoad_AI_Project")
-    os.environ["PHYSIOLOAD_PROCESSED_VERSION"] = "v2_main_auto"
+    os.environ["PHYSIOLOAD_PROCESSED_VERSION"] = "v2_main_auto_5view"
     os.environ["PHYSIOLOAD_STUDY_MODE"] = "main"
     os.environ.pop("PHYSIOLOAD_QUALITY_PROTOCOL", None)
     os.environ["PHYSIOLOAD_STATIC_PROTOCOL"] = str(ROOT/"research_protocols/static_approval.json")
     os.environ["PHYSIOLOAD_FROZEN_QUALITY_LOCK"] = str(ROOT/"users/berk-can/models/calibrators/v1/approved_development_thresholds.json")
-    os.environ["PHYSIOLOAD_MAIN_REVIEW_LIMIT"] = "2500"
+    os.environ["PHYSIOLOAD_MAIN_REVIEW_LIMIT"] = "5000"
 
 Yerelde ROOT yerine kendi kalıcı proje veri dizininizi kullanın. PHYSIOLOAD_DATA_ROOT ve PHYSIOLOAD_ARTIFACTS_ROOT doğru dizinleri göstermelidir.
 
@@ -64,6 +64,14 @@ Ana deneyde eşikler yeniden fit edilmez. Kişi çakışması, kod sürümü, pa
 - reference_review/automatic_reference_proposals.csv: kamera yönelimi, frontal sapma ve kaynak, duruş önerisi, belirsizlik nedeni, kanıt SHA256.
 - reference_review/provisional_1000.csv: otomatik ön seçim; onaylı deney verisi değildir.
 - main_selection.csv: yalnız uygunluğu doğrulanmış ve dengeli seçilmiş 1000 kare; referans açıları ayrı alanlarda, runtime B kapalı.
-- main_selection_coverage.csv: mevcut ana deney koşulları ve four_view_target_met.
+- main_selection_coverage.csv: mevcut ana deney koşulları ve five_view_target_met.
 
 Pilot sonuçları ve mevcut 06a B kararı değişmez. Her kare için bağımsız RGB doğrulaması gereken durumlarda paneli kullanın. Gerekli kanıt olmadığında yeni B ağırlığı fit etmeyin.
+
+### Beş sınıflı yönelim ve gerçek örneklem
+
+Kamera XYZ'de anatomik omuz/kalça düzleminden gövde ön yönü ve kamera-gövde ışını hesaplanır. Yönelim sınıfları: [0,22.5) front; [22.5,67.5) front_oblique; [67.5,112.5) side; [112.5,157.5) back_oblique; [157.5,180] back. Sınıra 5 derece yakın örnekler kontrol uyarısı taşır, sayısal sınıf değişmez. Bu gövde yönelimi yerel eklem düzlemi B değildir. Tam frontal düzlem sapması ayrı saklanır. Referans açısı RGB çalışma zamanı risk girdisine taşınmaz.
+
+02 ana tarama kapasitesi varsayılan 300 iş/veri seti/bölüm ve 32 kare/iş; çevre değişkenleriyle artırılabilir. Onaylı durağanlık, projeksiyon ve zaman eşikleri değişmez. 02b varsayılan 5000 aday üretir; ham referanslar önceden taranır, beş sınıfa göre kanıt kuyruğu dengelenir, eski kanıt kayıtları korunur. 1000 hedefinde her görünüm için 200 planlanır; kıtlıkta diğer gerçek örneklerden tamamlanır ve açığı main_five_view_coverage.csv gösterir. Beş sınıfın tamamı, 10 kişi, 3 duruş, iki veri seti, önceki bağımsız bölüm alt sınırları ve tam 1000 gerçek onaylı kare zorunludur. Kişi ayrımı değişmez. Ham referans geometrisi etiketi önerir ama gerçek RGB hizalamasını/örtülmeyi ispatlamaz; inceleme onayı gereklidir.
+
+02b ayrıca v1 pilotunun 150 ana + 50 rezerv manifestini salt okunur denetler. pilot_view_reclassification.csv eski ve yeni etiketi, referans açısını ve başarısızlık nedenini ayrı yazar; eski pilotu ve eski deneyleri güncellemez. Ham arşiv yolları bulunamazsa derece tahmin edilmez. main_reference_view_audit.csv insan etiketiyle sayısal etiketin anlaşmasını ve yeniden sınıflandırmayı kaydeder. Ön/arka eski etiketleri komşu çapraz sınıfa geçebilir; zıt/uyumsuz etiketler çözülmeden ana seçime alınmaz. Başarılı ana seçim değiştirilmek istenirse yeni sürüm kullanılır. Test görüntüleriyle risk ağırlığı/eşik ayarlanmaz.
