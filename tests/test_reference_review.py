@@ -114,7 +114,7 @@ def test_reference_selection_angle_saved_separately(review):
     directory, key, _ = review
     session = ReviewSession(directory)
     suggestion = dict(auto_view="front_oblique", reference_torso_bearing_deg=26.26,
-                      reference_view_basis=REVISION + ":camera_xyz;anatomical_shoulders_hips;torso_ray")
+                      reference_view_basis=REVISION + ":camera_xyz;fixed_reference_up;horizontal_hips_shoulders;horizontal_camera_ray")
     record = session.save(key, **choices(view="front_oblique"), reference_suggestion=suggestion)
     assert record["deviation_deg"] is None
     assert record["deviation_basis"] == ""

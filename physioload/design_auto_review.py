@@ -20,7 +20,7 @@ from physioload.landmarks import COCO17_INDEX
 from physioload.reference_review import atomic_json, read_json, POSES
 from physioload.design_extended import reference_selection_metadata, review_suggestions, balanced_pick
 
-METHOD = "independent_keypointrcnn_rgb_screen_v1"
+METHOD = "independent_keypointrcnn_rgb_screen_v2_ground_heading"
 CACHE = "automatic_review_screen.json"
 AUDIT = "automatic_review_audit.csv"
 KEY = ["image_id", "sample_frame"]

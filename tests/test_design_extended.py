@@ -42,7 +42,7 @@ def test_grid():
 def test_reference_orientation_metadata_is_not_independent_risk(tmp_path):
     from physioload.design_extended import REVISION, reference_selection_metadata, selection_reference_audit
     raw = dict(auto_view="front_oblique", reference_torso_bearing_deg=26.26,
-               reference_view_basis=REVISION + ":camera_xyz;anatomical_shoulders_hips;torso_ray")
+               reference_view_basis=REVISION + ":camera_xyz;fixed_reference_up;horizontal_hips_shoulders;horizontal_camera_ray")
     metadata = reference_selection_metadata(raw)
     assert metadata["reference_torso_bearing_deg"] == 26.26
     assert metadata["reference_view_boundary_review"] is True
@@ -60,3 +60,57 @@ def test_reference_orientation_metadata_is_not_independent_risk(tmp_path):
     assert not bool(audit.iloc[0].reference_view_matches_manual)
     assert "view_deviation_deg" not in audit.columns
     assert "reference_torso_bearing_deg" not in sample.columns
+
+
+def test_heading_invariant_to_bending_and_camera_rotation():
+    from physioload.design_extended import torso_orientation
+    up=np.array([0.,-1.,0.])
+    for yaw in (0.,45.,90.,135.,180.):
+        rad=np.radians(yaw)
+        lateral=np.array([-np.cos(rad),0.,np.sin(rad)])
+        forward=np.cross(up,lateral)
+        pelvis=np.array([0.,0.,5.])
+        for pitch in (0.,35.,70.,90.,110.):
+            r=np.radians(pitch)
+            torso=np.cos(r)*up+np.sin(r)*forward
+            shoulders=pelvis+torso
+            points={"left_hip":pelvis-.2*lateral,"right_hip":pelvis+.2*lateral,
+                    "left_shoulder":shoulders-.25*lateral,"right_shoulder":shoulders+.25*lateral}
+            for roll in (0.,30.):
+                v=np.radians(roll)
+                rot=np.array([[np.cos(v),-np.sin(v),0],[np.sin(v),np.cos(v),0],[0,0,1.]])
+                actual=torso_orientation({k:rot@x for k,x in points.items()},rot@up)
+                assert actual["reference_torso_bearing_deg"]==pytest.approx(yaw,abs=1e-6)
+                assert actual["reference_torso_tilt_deg"]==pytest.approx(pitch,abs=1e-6)
+
+
+def test_world_up_consensus_rejects_unreliable_calibration():
+    from physioload.design_extended import consensus_up
+    vectors=[[0,0,1.]]*10+[[1.,0,0]]*2
+    up,info=consensus_up(vectors,["a","b"]*6)
+    assert np.allclose(up,[0,0,1]) and info["support"]==10
+    with pytest.raises(ValueError):
+        consensus_up([[0,0,1.]]*6,["a","b"]*3)
+    with pytest.raises(ValueError):
+        consensus_up([[0,0,1.]]*6+[[1.,0,0]]*6,["a","b"]*6)
+
+
+def test_one_time_reset_preserves_frames_and_v1(tmp_path):
+    from types import SimpleNamespace
+    from physioload.design_orientation_reset import reset_orientation_once
+    r,m,p=(tmp_path/x for x in ("review","metrics","processed"))
+    for folder in (r,m,p):
+        folder.mkdir()
+    for folder,name in ((r,"manual_review_journal.json"),(r,"frame_evidence_queue.csv"),
+                        (m,"automatic_review_audit.csv"),(p,"prevalidation_selection.csv")):
+        (folder/name).write_text("original")
+    env=SimpleNamespace(processed_version="v1_design_extended",reference_review_dir=r,metrics_dir=m,processed_dir=p)
+    archive=reset_orientation_once(env)
+    assert (archive/"review"/"manual_review_journal.json").read_text()=="original"
+    assert (archive/"processed"/"prevalidation_selection.csv").is_file()
+    assert (r/"frame_evidence_queue.csv").is_file()
+    (r/"manual_review_journal.json").write_text("new")
+    reset_orientation_once(env)
+    assert (r/"manual_review_journal.json").read_text()=="new"
+    with pytest.raises(ValueError):
+        reset_orientation_once(SimpleNamespace(processed_version="v1"))

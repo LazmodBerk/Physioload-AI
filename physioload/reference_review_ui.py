@@ -77,8 +77,8 @@ def show_review_panel(session: ReviewSession, suggestions=None, priority_keys=()
                 reference_degree.value = (f"{metadata['reference_torso_bearing_deg']:.2f}"
                                           if metadata else "")
                 reference_basis.value = (
-                    "Otomatik: kalibre edilmiş kamera koordinatlarında 3B omuz ve kalça noktaları, "
-                    "gövde ön yönü ile gövdeye doğru kamera görüş doğrultusu. "
+                    "Otomatik: sabit referans dikeyi, yatay düzleme izdüşürülen 3B kalça/omuz ekseni "
+                    "ve yatay kamera doğrultusu (gövde eğiminden ayrı). "
                     + metadata["reference_view_basis"]
                     if metadata else "Geçerli referans yönü hesaplanamadı; boş bırakıldı.")
                 if metadata:

@@ -4,7 +4,7 @@ from physioload.design_auto_review import assess, NAMES, screen_maps
 
 def suggestion(**kw):
     return dict(dict(auto_pose="standing",auto_view="front",reference_torso_bearing_deg=10.,
-                     reference_view_basis=REVISION+":camera_xyz;anatomical_shoulders_hips;torso_ray"),**kw)
+                     reference_view_basis=REVISION+":camera_xyz;fixed_reference_up;horizontal_hips_shoulders;horizontal_camera_ray"),**kw)
 
 def points():
     coords={}

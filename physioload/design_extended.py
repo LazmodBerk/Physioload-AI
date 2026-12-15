@@ -6,7 +6,8 @@ from collections import Counter
 import numpy as np
 import pandas as pd
 from physioload.reference_projection import FIT3D_JOINTS, MPI_JOINTS, fit_world, mpi_annotations
-from physioload.reference import camera_index_from_name
+from physioload.reference import camera_index_from_name, load_mpi_camera_calibration
+from functools import lru_cache
 
 VERSION = "v1_design_extended"
 KEY = ["image_id", "sample_frame"]
@@ -14,7 +15,8 @@ MODELS = ("mediapipe", "rtmpose", "vitpose_b", "hrnet_w32")
 VIEW_ORDER = ("front", "front_oblique", "side", "back_oblique", "back")
 VIEW_LABELS = set(VIEW_ORDER)
 VIEW_BOUNDARIES = (22.5, 67.5, 112.5, 157.5)
-REVISION = "design_reference_torso_v1"
+REVISION = "design_reference_ground_heading_v2"
+VIEW_BASIS = REVISION + ":camera_xyz;fixed_reference_up;horizontal_hips_shoulders;horizontal_camera_ray"
 POSE_GOALS = {"standing": 40, "arms_raised": 40, "seated": 35, "squat": 35}
 
 def is_extended(version):
@@ -65,48 +67,143 @@ def classify_bearing(degrees):
     return VIEW_ORDER[int(np.searchsorted(VIEW_BOUNDARIES, degrees, side="right"))]
 
 
-def torso_orientation(points, boundary_margin=5.0):
-    """Reference camera-to-torso bearing, not a local joint plane or RGB estimate.
+@lru_cache(maxsize=256)
+def camera_rotation(dataset, path, camera_id):
+    """World-to-camera rotation, matching the reference projection convention."""
+    if dataset == "Fit3D":
+        r = np.asarray(json.loads(Path(path).read_text())["extrinsics"]["R"],float).reshape(3,3)
+    elif dataset == "MPI-INF-3DHP":
+        r = np.asarray(load_mpi_camera_calibration(path,camera_index=camera_index_from_name(camera_id)).rotation,float)
+    else:
+        raise ValueError("unsupported_dataset")
+    if (r.shape != (3,3) or not np.isfinite(r).all()
+            or not np.allclose(r @ r.T,np.eye(3),atol=.01)
+            or not np.isclose(np.linalg.det(r),1,atol=.01)):
+        raise ValueError("invalid_camera_rotation")
+    return r
 
-    Camera XYZ uses x right, y down, z forward. Anatomical R-L crossed with
-    torso-up has a back-facing normal; up crossed with R-L is forward.
-    Project the viewing ray perpendicular to torso-up to classify bearing;
-    keep the full frontal-plane deviation as a separate reference diagnostic.
+
+def neutral_up(points):
+    """A conservative upright-reference candidate, NOT an arbitrary bent torso."""
+    def mid(n):
+        return (np.asarray(points["left_"+n],float)+np.asarray(points["right_"+n],float))/2
+    torso = unit(mid("shoulder")-mid("hip"))
+    legs = unit(mid("hip")-mid("ankle"))
+    if angle(torso,legs)>15:
+        raise ValueError("not_upright")
+    for s in ("left","right"):
+        hip,knee,ankle = (np.asarray(points[s+"_"+n],float) for n in ("hip","knee","ankle"))
+        if angle(hip-knee,ankle-knee)<165:
+            raise ValueError("not_straight_leg")
+    candidate = unit(torso+legs)
+    # Reject floor poses and cameras that cannot supply an upright seed.
+    if np.dot(candidate,np.array([0.,-1.,0.])) < .70:
+        raise ValueError("not_upright_in_camera")
+    return candidate
+
+
+def consensus_up(vectors, subjects):
+    """Robust world-vertical estimate, with explicit support and agreement."""
+    vectors = np.asarray(vectors,float).reshape(-1,3)
+    if len(vectors)<8 or len(set(subjects))<2:
+        raise ValueError("insufficient_upright_calibration")
+    vectors = np.asarray([unit(v) for v in vectors])
+    support = vectors @ vectors.T >= np.cos(np.deg2rad(15.))
+    best = int(np.argmax(support.sum(axis=1)))
+    mask = support[best]
+    if mask.sum()<8 or mask.mean()<.75 or len(set(np.asarray(subjects)[mask]))<2:
+        raise ValueError("inconsistent_world_vertical")
+    up = unit(np.median(vectors[mask],axis=0))
+    residual = np.degrees(np.arccos(np.clip(vectors @ up,-1,1)))
+    inliers = residual<=15.
+    if inliers.mean()<.75 or inliers.sum()<8 or len(set(np.asarray(subjects)[inliers]))<2:
+        raise ValueError("inconsistent_world_vertical")
+    return up, dict(support=int(inliers.sum()), samples=len(vectors),
+                    subjects=len(set(np.asarray(subjects)[inliers])),
+                    median_residual_deg=float(np.median(residual[inliers])))
+
+
+def estimate_world_up(pool):
+    """Use only train reference geometry, never benchmark model predictions.
+    
+    Sample across camera/trial groups, independent of the eventual pilot selection.
+    The data-derived vertical is a reference proxy, not a measured gravity vector.
     """
-    names = ("left_shoulder", "right_shoulder", "left_hip", "right_hip")
-    p = np.asarray([points[n] for n in names], float)
-    if p.shape != (4, 3) or not np.isfinite(p).all() or (p[:, 2] <= 0).any():
+    result = {}
+    train = pool[pool.split.eq("train")].sort_values(["dataset","reference_path","camera_id","sample_frame"])
+    for dataset, subset in train.groupby("dataset"):
+        groups = list(subset.groupby(["subject_id","reference_path","camera_id"],sort=True))
+        # Fixed, evenly spaced groups and frames; cap calibration cost.
+        if len(groups)>96:
+            groups = [groups[i] for i in np.linspace(0,len(groups)-1,96,dtype=int)]
+        vectors,subjects = [],[]
+        for (subject,_,_),group in groups:
+            take = group.iloc[np.unique(np.linspace(0,len(group)-1,min(6,len(group)),dtype=int))]
+            for row in take.itertuples(index=False):
+                try:
+                    points = camera_points(row)
+                    up_camera = neutral_up(points)
+                    r = camera_rotation(row.dataset,str(row.camera_path),str(row.camera_id))
+                    vectors.append(unit(r.T @ up_camera))
+                    subjects.append(str(subject))
+                except (ValueError, OSError, KeyError, IndexError, TypeError):
+                    continue
+        try:
+            up, diagnostics = consensus_up(vectors,subjects)
+            result[dataset] = dict(status="ok",world_up=up.tolist(),**diagnostics)
+        except ValueError as exc:
+            result[dataset] = dict(status="unavailable",reason=str(exc),samples=len(vectors))
+    return result
+
+
+def torso_orientation(points, ground_up=None, boundary_margin=5.0):
+    """Ground-horizontal body heading, independent of torso pitch.
+    
+    Anatomical right-minus-left fixes the sign. Camera XYZ is right/down/forward.
+    Pelvis and shoulders supply horizontal lateral directions; disagreement,
+    near-vertical laterals and overhead views require review.
+    """
+    if ground_up is None:
+        raise ValueError("fixed_vertical_required")
+    up = unit(ground_up)
+    names = ("left_shoulder","right_shoulder","left_hip","right_hip")
+    p = np.asarray([points[n] for n in names],float)
+    if p.shape != (4,3) or not np.isfinite(p).all() or (p[:,2]<=0).any():
         raise ValueError("invalid_torso_reference")
-    up = unit(p[:2].mean(axis=0) - p[2:].mean(axis=0))
-    shoulder = unit(p[1] - p[0])
-    hip = unit(p[3] - p[2])
-    if angle(shoulder, hip) > 30:
+    def horizontal(v):
+        v = unit(v)
+        flat = v-np.dot(v,up)*up
+        if np.linalg.norm(flat)<.35:
+            raise ValueError("degenerate_horizontal_axis")
+        return unit(flat)
+    shoulders = horizontal(p[1]-p[0])
+    hips = horizontal(p[3]-p[2])
+    disagreement = angle(shoulders,hips)
+    if disagreement>30:
         raise ValueError("torso_twist_review_required")
-    lateral = unit(shoulder + hip)
-    if abs(float(np.dot(lateral, up))) > .95:
-        raise ValueError("degenerate_torso_plane")
-    lateral = unit(lateral - np.dot(lateral, up) * up)
-    forward = unit(np.cross(up, lateral))
-    ray = unit(-p.mean(axis=0))
-    horizontal = ray - np.dot(ray, up) * up
-    if np.linalg.norm(horizontal) < .25:
+    # Pelvis dominates, shoulders corroborate; neither tilted torso-up nor
+    # head direction changes the reference horizontal plane.
+    lateral = unit(2*hips+shoulders)
+    forward = unit(np.cross(up,lateral))
+    ray = unit(-p[2:].mean(axis=0))
+    flat_ray = ray-np.dot(ray,up)*up
+    if np.linalg.norm(flat_ray)<.25:
         raise ValueError("near_overhead_view_review_required")
-    yaw = angle(forward, horizontal)
-    full = angle(forward, ray)
-    frontal = min(full, 180 - full)
-    # Snap numerical roundoff at mathematical boundaries, not real deviations.
+    yaw = angle(forward,flat_ray)
+    full = angle(forward,ray)
     for boundary in VIEW_BOUNDARIES:
-        if abs(yaw - boundary) < 1e-9:
-            yaw = boundary
+        if abs(yaw-boundary)<1e-9:
+            yaw=boundary
             break
-    label = classify_bearing(yaw)
-    return dict(auto_view=label, reference_torso_bearing_deg=yaw,
-                reference_view_boundary_review=min(abs(yaw-b) for b in VIEW_BOUNDARIES) <= boundary_margin,
-                reference_frontal_plane_deviation_deg=frontal,
-                reference_view_basis=REVISION + ":camera_xyz;anatomical_shoulders_hips;torso_ray")
+    tilt=angle(p[:2].mean(axis=0)-p[2:].mean(axis=0),up)
+    return dict(auto_view=classify_bearing(yaw),reference_torso_bearing_deg=yaw,
+                reference_view_boundary_review=min(abs(yaw-b) for b in VIEW_BOUNDARIES)<=boundary_margin,
+                reference_frontal_plane_deviation_deg=min(full,180-full),
+                reference_view_basis=VIEW_BASIS,reference_torso_tilt_deg=tilt,
+                reference_heading_disagreement_deg=disagreement)
 
 
-def pose_proposal(points, trial_id=""):
+def pose_proposal(points, trial_id="", ground_up=None):
     """Conservative geometric proposals; seated/squat ambiguity stays unknown."""
     def joint(side, names):
         a, b, c = [np.asarray(points[side + "_" + n], float) for n in names]
@@ -116,7 +213,12 @@ def pose_proposal(points, trial_id=""):
     knees = [joint(s, ("hip", "knee", "ankle")) for s in ("left", "right")]
     hips = [joint(s, ("shoulder", "hip", "knee")) for s in ("left", "right")]
     shoulders = [joint(s, ("hip", "shoulder", "wrist")) for s in ("left", "right")]
-    if min(knees) >= 160 and min(hips) >= 150:
+    tilt = angle(up,ground_up) if ground_up is not None else None
+    # Hip hinge/deadlift: flexed trunk with substantially extended knees.
+    # Strong knee flexion or uncertain support remains a separate case.
+    if tilt is not None and tilt >= 40 and min(knees) >= 150 and max(hips) <= 145:
+        return "trunk_flexion"
+    if min(knees) >= 160 and min(hips) >= 150 and (tilt is None or tilt <= 25):
         if min(shoulders) >= 130:
             return "arms_raised"
         if max(shoulders) <= 65:
@@ -136,15 +238,27 @@ def pose_proposal(points, trial_id=""):
 
 
 
-def proposal(row):
+def proposal(row, calibration=None):
     result = {"auto_view": "unknown", "auto_pose": "unknown",
               "reference_torso_bearing_deg": np.nan, "reference_view_boundary_review": False,
               "auto_reason": ""}
     try:
         xyz = camera_points(row)
-        result.update(torso_orientation(xyz))
+        info = (calibration or {}).get(row.dataset,{})
+        if info.get("status")!="ok":
+            raise ValueError("fixed_vertical_unavailable")
+        r = camera_rotation(row.dataset,str(row.camera_path),str(row.camera_id))
+        ground_up = unit(r @ np.asarray(info["world_up"],float))
+        # Upright reference frames provide a per-frame convention sanity check.
         try:
-            result["auto_pose"] = pose_proposal(xyz, row.trial_id)
+            observed_up = neutral_up(xyz)
+        except ValueError:
+            observed_up = None
+        if observed_up is not None and angle(ground_up,observed_up)>25:
+            raise ValueError("camera_vertical_inconsistent_with_upright_reference")
+        result.update(torso_orientation(xyz,ground_up))
+        try:
+            result["auto_pose"] = pose_proposal(xyz,row.trial_id,ground_up)
         except (ValueError, KeyError, TypeError) as exc:
             result["auto_reason"] = "pose: " + str(exc)
     except (ValueError, OSError, IndexError, KeyError, TypeError) as exc:
@@ -229,11 +343,16 @@ def ranked_queue(frames, destination, limit):
     if path.is_file() and sigpath.is_file() and sigpath.read_text() == digest:
         scan = pd.read_csv(path)
     else:
-        records = [{**{k:getattr(r,k) for k in KEY}, **proposal(r)}
+        from physioload.reference_review import atomic_json
+        calibration = estimate_world_up(pool)
+        atomic_json(destination/"design_reference_vertical_calibration.json",
+                    {"revision":REVISION,"datasets":calibration})
+        records = [{**{k:getattr(r,k) for k in KEY}, **proposal(r,calibration)}
                    for r in tqdm(pool.itertuples(index=False), total=len(pool),
                                  desc="Tasarım | Referans önerileri", unit="kare")]
         scan = pd.DataFrame(records, columns=KEY+["auto_view","auto_pose","reference_torso_bearing_deg",
-                    "reference_view_boundary_review","auto_reason","reference_frontal_plane_deviation_deg","reference_view_basis"])
+                    "reference_view_boundary_review","auto_reason","reference_frontal_plane_deviation_deg","reference_view_basis",
+                    "reference_torso_tilt_deg","reference_heading_disagreement_deg"])
         scan.to_csv(path,index=False)
         sigpath.write_text(digest)
     candidates = pool.merge(scan,on=KEY,validate="one_to_one")
@@ -271,7 +390,7 @@ def reference_selection_metadata(suggestion):
         return {}
     basis = suggestion.get("reference_view_basis")
     if (label != suggestion.get("auto_view")
-            or basis != REVISION + ":camera_xyz;anatomical_shoulders_hips;torso_ray"):
+            or basis != VIEW_BASIS):
         return {}
     return {
         "reference_torso_bearing_deg": bearing,

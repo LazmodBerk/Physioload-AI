@@ -358,6 +358,9 @@ def prepare_prevalidation(
     extended = is_extended(env.processed_version)
     if automatic and not extended:
         raise ValueError("Automatic screening is restricted to the extended design pilot")
+    if automatic:
+        from physioload.design_orientation_reset import reset_orientation_once
+        reset_orientation_once(env)
     review_limit = int(__import__("os").environ.get("PHYSIOLOAD_REVIEW_LIMIT", "1200" if extended else "300"))
     if queue_path.is_file():
         review_limit = max(review_limit, len(pd.read_csv(queue_path)))
@@ -476,6 +479,8 @@ def prepare_prevalidation(
         if automatic:
             from physioload.design_auto_review import audit_selection
             coverage.update(audit_selection(selected,reserve_rows,screen_session,automatic_records,env.metrics_dir))
+            from physioload.design_extended import REVISION
+            coverage["reference_orientation_revision"] = REVISION
             coverage["automatic_screen_pass"] = sum(r.get("status")=="screen_pass" for r in automatic_records.values())
             coverage["automatic_screen_pending"] = sum(r.get("status")!="screen_pass" for r in automatic_records.values())
             coverage["automatic_selected"] = int(selected.selection_review_source.eq("automatic_screen").sum())
