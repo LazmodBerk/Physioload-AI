@@ -17,6 +17,7 @@ VIEW_LABELS = set(VIEW_ORDER)
 VIEW_BOUNDARIES = (22.5, 67.5, 112.5, 157.5)
 REVISION = "design_reference_ground_heading_v2"
 VIEW_BASIS = REVISION + ":camera_xyz;fixed_reference_up;horizontal_hips_shoulders;horizontal_camera_ray"
+POSE_REVISION = "pose_support_ambiguity_v3"
 POSE_GOALS = {"standing": 40, "arms_raised": 40, "seated": 35, "squat": 35}
 
 def is_extended(version):
@@ -204,38 +205,52 @@ def torso_orientation(points, ground_up=None, boundary_margin=5.0):
 
 
 def pose_proposal(points, trial_id="", ground_up=None):
-    """Conservative geometric proposals; seated/squat ambiguity stays unknown."""
+    """Geometric proposals, not proof of seat or foot contact."""
     def joint(side, names):
         a, b, c = [np.asarray(points[side + "_" + n], float) for n in names]
         return angle(a-b, c-b)
+    sides = ("left", "right")
     up = unit((points["left_shoulder"] + points["right_shoulder"]
                - points["left_hip"] - points["right_hip"]) / 2)
-    knees = [joint(s, ("hip", "knee", "ankle")) for s in ("left", "right")]
-    hips = [joint(s, ("shoulder", "hip", "knee")) for s in ("left", "right")]
-    shoulders = [joint(s, ("hip", "shoulder", "wrist")) for s in ("left", "right")]
-    tilt = angle(up,ground_up) if ground_up is not None else None
-    # Hip hinge/deadlift: flexed trunk with substantially extended knees.
-    # Strong knee flexion or uncertain support remains a separate case.
-    if tilt is not None and tilt >= 40 and min(knees) >= 150 and max(hips) <= 145:
-        return "trunk_flexion"
+    knees = [joint(s, ("hip", "knee", "ankle")) for s in sides]
+    hips = [joint(s, ("shoulder", "hip", "knee")) for s in sides]
+    shoulders = [joint(s, ("hip", "shoulder", "wrist")) for s in sides]
+    tilt = angle(up, ground_up) if ground_up is not None else None
+    trial = str(trial_id).lower().replace("-", "_").replace(" ", "_")
+    seated_hint = any(t in trial for t in ("seated", "sitting", "sit_down", "sit_to_stand"))
+    # Explicit activity metadata plus flexed hips is a proposal only.
+    # Do not label the upright phase of sit-to-stand as seated.
+    if seated_hint and max(hips) <= 155 and (max(knees) <= 150 or
+            (tilt is not None and tilt >= 40)):
+        return "seated"
     if min(knees) >= 160 and min(hips) >= 150 and (tilt is None or tilt <= 25):
         if min(shoulders) >= 130:
             return "arms_raised"
         if max(shoulders) <= 65:
             return "standing"
-    if min(knees) >= 155 and max(hips) <= 135:
-        return "trunk_flexion"
-    # Trial metadata is a suggestion only, not a verified semantic label.
-    trial = str(trial_id).lower()
+    # A seated person can also lean forward with nearly straight knees.
+    # Only propose an unsupported standing hinge if both thighs and shanks
+    # point substantially downwards in the calibrated vertical direction.
+    if tilt is not None and min(knees) >= 150 and max(hips) <= 145:
+        vertical = unit(ground_up)
+        downwards = []
+        for s in sides:
+            hip, knee, ankle = [np.asarray(points[s+"_"+n], float)
+                                for n in ("hip", "knee", "ankle")]
+            downwards.extend((float(np.dot(unit(hip-knee), vertical)),
+                              float(np.dot(unit(knee-ankle), vertical))))
+        if tilt >= 40 and min(downwards) >= .65 and not seated_hint:
+            return "trunk_flexion"
+        # Extended seated legs and unsupported hinge ambiguity need RGB review.
+        return "unknown"
     if max(knees) <= 150 and max(hips) <= 155:
-        if "squat" in trial and "sit" not in trial:
+        if "squat" in trial and not seated_hint:
             return "squat"
-        if any(t in trial for t in ("seated", "sitting", "sit_down")):
+        if seated_hint:
             return "seated"
     if min(knees) <= 140 and max(knees) >= 155 and "lunge" in trial:
         return "lunge"
     return "unknown"
-
 
 
 def proposal(row, calibration=None):
@@ -339,7 +354,7 @@ def ranked_queue(frames, destination, limit):
     destination = Path(destination)
     path = destination / "design_reference_proposals.csv"
     sigpath = destination / "design_reference_proposals.sha256"
-    digest = hashlib.sha256((REVISION + pool.to_csv(index=False)).encode()).hexdigest()
+    digest = hashlib.sha256((REVISION + POSE_REVISION + pool.to_csv(index=False)).encode()).hexdigest()
     if path.is_file() and sigpath.is_file() and sigpath.read_text() == digest:
         scan = pd.read_csv(path)
     else:

@@ -114,3 +114,30 @@ def test_one_time_reset_preserves_frames_and_v1(tmp_path):
     assert (r/"manual_review_journal.json").read_text()=="new"
     with pytest.raises(ValueError):
         reset_orientation_once(SimpleNamespace(processed_version="v1"))
+
+
+@pytest.mark.parametrize("kind,trial,expected", [
+    ("hinge", "", "trunk_flexion"),
+    ("extended_seat", "", "unknown"),
+    ("extended_seat", "sitting", "seated"),
+    ("bent_seat", "sitting", "seated"),
+    ("bent_seat", "squat", "squat"),
+    ("bent_seat", "", "unknown"),
+])
+def test_pose_support_ambiguity(kind, trial, expected):
+    from physioload.design_extended import pose_proposal
+    # Synthetic world with positive z vertical. Support itself is not observed.
+    hip = np.array([0.,0.,1.])
+    shoulder = hip + np.array([0.,.8,.4])
+    if kind == "hinge":
+        knee, ankle = hip + [0,0,-.5], hip + [0,0,-1.]
+    elif kind == "extended_seat":
+        knee, ankle = hip + [0,.5,0], hip + [0,1.,0]
+    else:
+        knee, ankle = hip + [0,.5,0], hip + [0,.5,-.5]
+    points = {}
+    for side, x in (("left",-.15),("right",.15)):
+        for name, v in (("hip",hip),("shoulder",shoulder),("knee",knee),
+                        ("ankle",ankle),("wrist",shoulder + [0,0,-.5])):
+            points[side+"_"+name] = v + [x,0,0]
+    assert pose_proposal(points,trial,np.array([0.,0.,1.])) == expected

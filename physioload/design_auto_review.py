@@ -242,6 +242,17 @@ def audit_selection(selected, reserve, session, records, metrics_dir):
     valid_lock = bool(lock["records"]) and all(
         records.get(a["key"],{}).get("fingerprint")==a["fingerprint"] for a in lock["records"])
     if not valid_lock:
+        # Preserve the original audit, including disagreements, before a changed
+        # proposal fingerprint requires a new locked sample. Human journal stays.
+        if lock["records"]:
+            import shutil
+            archive = Path(metrics_dir) / "audit_history"
+            archive.mkdir(parents=True, exist_ok=True)
+            digest = hashlib.sha256(json.dumps(lock, sort_keys=True).encode()).hexdigest()[:16]
+            for source in (lockpath, Path(metrics_dir)/AUDIT):
+                destination = archive / (digest + "_" + source.name)
+                if source.is_file() and not destination.exists():
+                    shutil.copy2(source, destination)
         lock = {"records":[]}
     # If the first selection was incomplete, extend rather than replace the
     # original audit when more machine-passed candidates become available.
