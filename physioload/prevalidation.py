@@ -479,8 +479,9 @@ def prepare_prevalidation(
         if automatic:
             from physioload.design_auto_review import audit_selection
             coverage.update(audit_selection(selected,reserve_rows,screen_session,automatic_records,env.metrics_dir))
-            from physioload.design_extended import REVISION
+            from physioload.design_extended import REVISION, POSE_REVISION
             coverage["reference_orientation_revision"] = REVISION
+            coverage["pose_proposal_revision"] = POSE_REVISION
             coverage["automatic_screen_pass"] = sum(r.get("status")=="screen_pass" for r in automatic_records.values())
             coverage["automatic_screen_pending"] = sum(r.get("status")!="screen_pass" for r in automatic_records.values())
             coverage["automatic_selected"] = int(selected.selection_review_source.eq("automatic_screen").sum())
