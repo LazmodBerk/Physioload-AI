@@ -10,6 +10,7 @@ def test_extended_demo_threshold_snapshot():
     assert snapshot["experiment"] == PILOT_ID == "engineering_prevalidation_da9b41bb475921df"
     assert snapshot["source_commit"] == "50bf63d"
     assert snapshot["source_manifest_sha256"] == "52b0f8f9aa5b4380d7e83b2d5acf0d9fb3db851e4a65542653d11d8630c406a3"
+    assert snapshot["source"] == "calibrators/design_final/four_model_pilot/threshold_lock/manifest.json"
     assert snapshot["confirmed_on_development"] is False
     thresholds = snapshot["thresholds"]
     assert set(thresholds) == {f"mediapipe::{name}::{profile}" for name in DEFS

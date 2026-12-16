@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "logical_data_version": "v1_design_extended",
+  "physical_data_version": "design_final",
+  "logical_experiment_id": "engineering_prevalidation_da9b41bb475921df",
+  "physical_experiment_folder": "four_model_pilot",
+  "logical_benchmark_id": "extended_model_benchmark_94039183260eafaf",
+  "physical_benchmark_folder": "four_model_inference",
+  "experiment_source_commit": "50bf63dfc36d6571bc8c14e6288ac5f2582f70a3",
+  "tested_design_commit": "b9b456215a57860db971dc056a6939f052c70159",
+  "main_merge_commit": "8dd27261a0ee0b83f6fc15ab0e5fb85580742f04",
+  "design_tag": "v1.0.0-design",
+  "notes": "Physical folders are aliases. Original manifests, experiment IDs, timestamps, Git commits, and SHA256 values remain authoritative."
+}

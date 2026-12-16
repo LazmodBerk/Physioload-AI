@@ -2,7 +2,7 @@
   "experiment": "engineering_prevalidation_da9b41bb475921df",
   "processed_version": "v1_design_extended",
   "source_commit": "50bf63d",
-  "source": "calibrators/v1_design_extended/engineering_prevalidation_da9b41bb475921df/threshold_lock/manifest.json",
+  "source": "calibrators/design_final/four_model_pilot/threshold_lock/manifest.json",
   "source_manifest_sha256": "52b0f8f9aa5b4380d7e83b2d5acf0d9fb3db851e4a65542653d11d8630c406a3",
   "risk_protocol_revision": "rgb_independent_profiles_v2",
   "confirmed_on_development": false,

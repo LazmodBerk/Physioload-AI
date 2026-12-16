@@ -1,58 +1,66 @@
-"""Execute all PhysioLoad AI notebooks and persist executed copies."""
+"""Read the ten completed-design notebooks using a separate pinned worktree."""
+from __future__ import annotations
 
-import sys
 import asyncio
+import os
 from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
 import nbformat
 from nbconvert.preprocessors import ExecutePreprocessor
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from physioload.terminal import tqdm
-from physioload_env import setup_environment
-
-if sys.platform == "win32":
-    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+from design_closeout import ACTIVE
 
 ROOT = Path(__file__).resolve().parents[1]
 NB_DIR = ROOT / "notebooks"
-ENV = setup_environment(root=ROOT)
-OUTPUT_DIR = ENV.logs_dir / "executed_notebooks"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+PINNED_COMMIT = "50bf63dfc36d6571bc8c14e6288ac5f2582f70a3"
 
-TIMEOUTS = {
-    "00_environment_check.ipynb": 600,
-    "01_dataset_inventory.ipynb": 21600,
-    "02_static_frame_selection.ipynb": 21600,
-    "03_pose_model_benchmark.ipynb": 21600,
-    "04_biomechanics.ipynb": 3600,
-    "05_uncertainty_propagation.ipynb": 21600,
-    "06_quality_gate_training.ipynb": 3600,
-    "07_physical_validity_and_impact_map.ipynb": 3600,
-    "08_evaluation_reporting.ipynb": 3600,
-}
 
-success_count = 0
-failed_count = 0
+def main() -> None:
+    if sys.platform == "win32":
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+    configured = os.environ.get("PHYSIOLOAD_ARTIFACTS_ROOT", "").strip()
+    if not configured:
+        raise RuntimeError("Set PHYSIOLOAD_ARTIFACTS_ROOT to the mounted PhysioLoad_AI_Project folder.")
+    artifacts = Path(configured).expanduser().resolve()
+    if not (artifacts / "storage_layout_manifest.json").is_file():
+        raise FileNotFoundError(f"New storage layout manifest missing in {artifacts}")
+    output_dir = ROOT / "outputs" / "logs" / "design_final" / "executed_notebooks"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="physioload-pinned-") as tmp:
+        worktree = Path(tmp) / "source"
+        subprocess.run(["git", "-C", str(ROOT), "worktree", "add", "--detach", str(worktree), PINNED_COMMIT], check=True)
+        settings = {
+            "PHYSIOLOAD_CODE_ROOT": str(worktree),
+            "PHYSIOLOAD_STORAGE_ADAPTER": str(ROOT / "physioload_storage.py"),
+            "PHYSIOLOAD_ARTIFACTS_ROOT": str(artifacts),
+            "PHYSIOLOAD_GIT_COMMIT": PINNED_COMMIT[:7],
+            "PHYSIOLOAD_PROCESSED_VERSION": "v1_design_extended",
+        }
+        previous = {key: os.environ.get(key) for key in settings}
+        try:
+            os.environ.update(settings)
+            for name in ACTIVE:
+                nb_path = NB_DIR / f"{name}.ipynb"
+                print(f"Running {nb_path.name} ...", flush=True)
+                nb = nbformat.read(nb_path, as_version=4)
+                ExecutePreprocessor(timeout=3600, kernel_name="python3").preprocess(
+                    nb, {"metadata": {"path": str(NB_DIR)}}
+                )
+                output_path = output_dir / f"{name}.executed.ipynb"
+                nbformat.write(nb, output_path)
+                print(f"PASS {output_path}", flush=True)
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+            subprocess.run(["git", "-C", str(ROOT), "worktree", "remove", "--force", str(worktree)], check=True)
+    print(f"PASS {len(ACTIVE)} design notebooks")
 
-for name in tqdm(TIMEOUTS, desc="Notebook zinciri", unit="notebook"):
-    nb_path = NB_DIR / name
-    print(f"Calistiriliyor: {nb_path.name} ...")
-    try:
-        nb = nbformat.read(nb_path, as_version=4)
-        ep = ExecutePreprocessor(timeout=TIMEOUTS.get(nb_path.name, 3600), kernel_name="python3")
-        ep.preprocess(nb, {"metadata": {"path": str(NB_DIR)}})
-        output_path = OUTPUT_DIR / f"{nb_path.stem}.executed.ipynb"
-        nbformat.write(nb, output_path)
-        print(f"  -> BASARILI: {output_path}")
-        success_count += 1
-    except Exception as e:
-        print(f"  -> HATA ({nb_path.name}): {e}")
-        failed_count += 1
-        # Downstream notebooks must not read stale outputs after an upstream failure.
-        break
 
-print(f"\nSonuc: {success_count} notebook basariyla calistirildi, {failed_count} hata.")
-
-if failed_count:
-    raise SystemExit(1)
-
+if __name__ == "__main__":
+    main()

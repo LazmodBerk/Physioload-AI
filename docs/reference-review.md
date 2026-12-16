@@ -10,7 +10,7 @@
 6. 02a son hücresini çalıştırın. Referans projeksiyonlarının ham v2 runtime dosyaları mevcut olmalı; yoksa önce 01 ile aynı ham yolu geri getirin. 02'nin uzun taraması tekrarlanmaz. Son hücre reviewed JSON haritalarını oluşturup mevcut 02 CSV'leri üzerinden seçimi üretir. 02 son hücresinin yeniden çalıştırılması gerekmez. Sonuç `target_met=True` değilse 03'e geçmeyin; gerekirse daha fazla aday inceleyin.
 7. 03–08'i sırayla çalıştırın. 08 gerçek ortak eklem göstergelerini, A0–A4 kapsamını ve bilimsel hedefleri yeniden kontrol eder.
 
-Kayıtlar: `users/berk-can/outputs/figures/v1/reference_review/anatomical_lr_r3/` altındaki journal ve reviewed JSON dosyaları; `data/processed/v1/prevalidation_selection.csv` ve `prevalidation_reference_landmarks.csv`; `users/berk-can/outputs/metrics/v1/prevalidation_coverage.csv`. Ham görseller ve inceleme kanıtları Git'e eklenmez.
+Kayıtlar: `users/berk-can/outputs/figures/design_final/reference_review/anatomical_lr_r3/` altındaki journal ve reviewed JSON dosyaları; `data/processed/design_final/prevalidation_selection.csv` ve `prevalidation_reference_landmarks.csv`; `users/berk-can/outputs/metrics/design_final/prevalidation_coverage.csv`. Ham görseller ve inceleme kanıtları Git'e eklenmez.
 
 Mevcut 300 görsel yetersiz kalırsa, 02'nin yalnız son ön doğrulama hücresinden önce `os.environ["PHYSIOLOAD_REVIEW_LIMIT"]="500"` ile aday limitini artırabilirsiniz. 02a panelini yeniden açın; kuyruk genişlemesi aynı kare kimliklerine ait kararları korur. Statik taramayı yeniden çalıştırmayın.
 
