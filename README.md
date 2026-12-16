@@ -16,7 +16,7 @@ FaceQR ile aynı çalışma ilkeleri korunur:
 - Lisanslı TAR arşivleri, checkpoint'ler ve deney çıktıları Google Drive'da
   kalıcıdır. Çalışma sırasında TAR önce yerel runtime diskine kopyalanır ve ham
   veri yerelde çıkarılır; poz/ölçüm işlemleri Drive mount üzerinden yapılmaz.
-- İşlenmiş veri `data/<kategori>/v1`, kullanıcı modelleri ve çıktıları `users/berk-can/{models,outputs}/<kategori>/v1` altında; pilot/main deney kimlikleri ayrıdır.
+- Aktif tasarım verisi fiziksel `data/<kategori>/design_final`, kullanıcı modelleri ve çıktıları `users/berk-can/{models,outputs}/<kategori>/design_final` altında; bilimsel sürüm kimliği manifestlerde `v1_design_extended` olarak korunur.
 - Uzun işlemler tqdm ile tamamlanan birim sayısı, hız ve tahmini kalan süreyi gösterir.
 - Colab'da Drive bağlanamazsa çalışma durur; veri veya sonuçlar geçici runtime
   diskine sessizce yazılmaz.
@@ -27,6 +27,13 @@ FaceQR ile aynı çalışma ilkeleri korunur:
 
 Google Drive klasörü: [PhysioLoad_AI_Project](https://drive.google.com/drive/folders/1DLr54GatOzAOhFp_3d9VTbXrqCkr3K-4)
 
+Nihai depolama düzeninde bilimsel `v1_design_extended` kimliği fiziksel
+`design_final` klasörüne, kayıtlı deney `four_model_pilot` klasörüne ve dört
+modelli çıkarım `four_model_inference` klasörüne çözülür. Orijinal deney
+kimlikleri, commit ve SHA256 kayıtları manifestlerde değişmeden kalır. Ayrıntılı
+yol eşleştirmesi ve geri alma adımları:
+[final storage layout](docs/final-storage-layout.md).
+
 ## Klasör yapısı
 
 ```text
@@ -36,11 +43,11 @@ configs/                       deney ve Quality Gate ayarları
 data/
   archives/{fit3d.tar.gz,mpi_inf_3dhp.tar}
   raw/                         yerel ham cache
-  {metadata,interim,processed,splits}/v1/
+  {metadata,interim,processed,splits}/design_final/
 users/berk-can/
   models/{checkpoints,calibrators}/v1/
   outputs/{predictions,metrics,figures,reports,logs}/v1/
-  outputs/figures/v1/reference_review/anatomical_lr_r3/
+  outputs/figures/design_final/reference_review/anatomical_lr_r3/
 notebooks/                     deney akışı
 scripts/                       kurulum, doğrulama ve Drive paketi
 tests/                         geometrik ve kalite kapısı testleri
@@ -52,12 +59,17 @@ docs/                          mimari, veri erişimi ve kullanım kılavuzları
 1. `00_environment_check.ipynb` — ortam, Drive görünürlüğü ve bilimsel sözleşme
 2. `01_dataset_inventory.ipynb` — Drive TAR doğrulama, güvenli çıkarma, Fit3D/MPI-INF-3DHP envanteri ve kişi bazlı ayrım
 3. `02_static_frame_selection.ipynb` — eşlenmiş referans yörüngelerinde eklem hızı ve açı değişim hızıyla statik aralık seçimi
-4. `03_pose_model_benchmark.ipynb` — aynı gerçek karelerde ortak `physioload_17` şeması, 3B→2B kamera izdüşümü, MediaPipe/RTMPose PCK ve hız karşılaştırması
-5. `04_biomechanics.ipynb` — gerçek tahminlerden açı, yönelim, asimetri, yaklaşık CoM ve fiziksel olarak koşullu moment
-6. `05_uncertainty_propagation.ipynb` — üç normalize bozunum düzeyi, iki eksen ve iki yönle tahmin/referans duyarlılığı
-7. `06_quality_gate_training.ipynb` — A0–A3 risk puanı ve yalnız validation üzerinde eşik kilidi
-8. `07_physical_validity_and_impact_map.ipynb` — dondurulmuş eşiklerle bağımsız ölçüm kararları
-9. `08_evaluation_reporting.ipynb` — eşit kapsamada A0–A3, A4 test kararları, G1–G10 matrisi ve deney kökeni raporu
+4. `02c_extended_design_review.ipynb` — kayıtlı 150+50 tasarım seçimini ve insan denetimini doğrular
+5. `03b_extended_design_benchmark.ipynb` — dört modeli ortak landmark şemasında doğrular
+6. `04_biomechanics.ipynb` — gerçek tahminlerden açı, yönelim, asimetri, yaklaşık CoM ve fiziksel olarak koşullu moment
+7. `05_uncertainty_propagation.ipynb` — üç normalize bozunum düzeyi, iki eksen ve iki yönle tahmin/referans duyarlılığı
+8. `06_quality_gate_training.ipynb` — A0–A3 risk puanı ve yalnız validation üzerinde eşik kilidi
+9. `07_physical_validity_and_impact_map.ipynb` — dondurulmuş eşiklerle bağımsız ölçüm kararları
+10. `08_evaluation_reporting.ipynb` — eşit kapsamada A0–A3, A4 test kararları, G1–G10 matrisi ve deney kökeni raporu
+
+`03_pose_model_benchmark`, `03a_extended_model_benchmark` ve
+`06a_camera_view_risk_pilot` yalnız tarihsel kaynaklardır; aktif Run All
+sırasının parçası değildir.
 
 Aktif veri sürümü Fit3D ve MPI-INF-3DHP kullanır. Human3.6M erişim izni
 alınmadığı için mevcut deney kapsamı dışındadır. Colab'da `01` notebooku
@@ -110,10 +122,10 @@ olarak bölünür; birleşik kişi dağılımı 8/4/4'tür.
   `{"label": "...", "verified": true, "evidence": "..."}` nesnesi. Eksik
   etiket unknown kalır; adsız geometri grupları semantik hedefe sayılmaz.
 - `PHYSIOLOAD_STUDY_MODE=engineering_design`: 03'ü 02 sonunda üretilen kanıtlı
-  150 karelik `data/processed/v1/prevalidation_selection.csv` ile sınırlar.
+  150 karelik `data/processed/design_final/prevalidation_selection.csv` ile sınırlar.
   Uzun 02 taraması daha önce tamamlandıysa ortam hücresi ile 02'nin son
   "Kanıtlı ön doğrulama" hücresini çalıştırmak yeterlidir. Bu hücre kanıt
-  uydurmaz; boş JSON şablonlarını `users/berk-can/outputs/figures/v1/reference_review` altında üretir.
+  uydurmaz; boş JSON şablonlarını `users/berk-can/outputs/figures/design_final/reference_review` altında üretir.
 - `PHYSIOLOAD_STATIC_PROTOCOL` ve `PHYSIOLOAD_QUALITY_PROTOCOL`: isteğe
   bağlı JSON ayarları. YAML notebook varsayılanlarını belgeler, otomatik
   yüklenmez. Açık geliştirme onayı ve gerekçe olmadan pilot durum korunur.
@@ -146,7 +158,7 @@ Notebook üretici artık kanonik notebookları doğrular; eski hücreleri
 yeniden yazmaz. Temiz bir kopya için
 `python scripts/build_rich_notebooks.py --output-dir /tmp/physioload-notebooks`.
 Ön denetimin geçmesi nihai veri doğrulaması değildir. Rapor
-`users/berk-can/outputs/reports/v1/<experiment_id>/physioload_a0_a4_report.html` ve
+`users/berk-can/outputs/reports/design_final/four_model_pilot/physioload_a0_a4_report.html` ve
 `experiment_provenance.json`, G1–G10 CSV dosyalarını içerir.
 
 Bu proje sürümünde kullanıcı tarafından doğrulanan veri erişimi ve Drive'da
@@ -156,7 +168,7 @@ olarak yorumlanmaz.
 
 Tüm notebook'ları toplu çalıştıran `scripts/run_all_notebooks.py`, kaynak
 notebook'ları değiştirmez. Çalıştırılmış kopyaları Drive'da
-`users/berk-can/outputs/logs/v1/executed_notebooks/` altına yazar.
+`users/berk-can/outputs/logs/design_final/executed_notebooks/` altına yazar.
 
 ## Deney kaydı
 
@@ -242,19 +254,19 @@ Notebook ilerleme çubukları `physioload.terminal` üzerinden ASCII metin olara
 
 Fit3D ve MPI-INF-3DHP aktif, Human3.6M erişimi bekleniyor; OpenCap yalnız yöntemsel kaynak. Ham sürüm v2. Kişi bölümü 8/4/4. Teknik ön deneme 30/5/3; bu dönemki bilimsel pilot 150 doğrulanmış RGB–referans görüntüsü, 5 kişi, 3 semantik duruş, 2 görünüm ve 3 ortak referanslı eklem göstergesi. 1000/10 ana deney ikinci döneme aittir.
 
-Kalıcı veri kategorileri `PhysioLoad_AI_Project/data/{metadata,interim,processed,splits}/v1`; modeller `users/berk-can/models/{checkpoints,calibrators}/v1`; kullanıcı sonuçları `users/berk-can/outputs/{predictions,metrics,figures,reports,logs}/v1`. İnceleme görselleri ve kanıt JSON'ları `outputs/figures/v1/reference_review/anatomical_lr_r3/` altında. 03–08 aynı giriş içerik özetiyle `engineering_prevalidation_<id>` veya `main_<id>` altına yazılır. Eski `data/v1` düzeni varsa isteğe bağlı `scripts/migrate_v1_layout.py` aracı önce kuru çalışma, sonra `--apply` ile kopyalar; kaynaklar silinmez, çakışmaların üzerine yazılmaz. Boş Drive'da taşıma gerekmez.
+Aktif fiziksel veri kategorileri `PhysioLoad_AI_Project/data/{metadata,interim,processed,splits}/design_final`; modeller ve sonuçlar aynı `design_final` sürüm klasörlerinde tutulur. Kayıtlı deney alt klasörü `four_model_pilot`, inceleme kanıtları `outputs/figures/design_final/reference_review/anatomical_lr_r3/` altındadır. Bilimsel `v1_design_extended` ve hashli deney kimliği manifestlerde değişmez.
 
 ## Önceki 02 çalışmasını kullanma
 1. Ham v2 runtime cache erişilebilir olmalı (gerekiyorsa 01'i çalıştır).
-2. Mevcut data/interim/v1/static_frames.csv ve validated_reference_landmarks.csv varsa 02'nin yalnız ortam ve son kanıtlı ön doğrulama hücresini çalıştır.
-3. users/berk-can/outputs/figures/v1/reference_review/anatomical_lr_r3/frame_evidence_queue.csv ve frame_evidence/*.jpg incelenir. Her JPG sol tarafta RGB, sağda referans overlay. JSON şablonları kare anahtarına özgüdür; reviewer, method, review_path, review_sha256, gerçek açıklama ve ilgili doğrulama alanları doldurulmadan kayıt sayılmaz. Kamera görünümü ve düzlem bilgisi ham RGB/kamera metadatasına dayanmalı, referans koordinatları karar girdisi olmamalı. Semantik duruş etiketleri gerçek duruşlara dayanır. Onaylanamayan kayıtları false bırak.
+2. Mevcut `data/interim/design_final/static_frames.csv` ve `validated_reference_landmarks.csv` varsa 02'nin yalnız ortam ve son kanıtlı ön doğrulama hücresini çalıştır.
+3. `users/berk-can/outputs/figures/design_final/reference_review/anatomical_lr_r3/frame_evidence_queue.csv` ve `frame_evidence/*.jpg` incelenir. Her JPG sol tarafta RGB, sağda referans overlay. JSON şablonları kare anahtarına özgüdür; reviewer, method, review_path, review_sha256, gerçek açıklama ve ilgili doğrulama alanları doldurulmadan kayıt sayılmaz. Kamera görünümü ve düzlem bilgisi ham RGB/kamera metadatasına dayanmalı, referans koordinatları karar girdisi olmamalı. Semantik duruş etiketleri gerçek duruşlara dayanır. Onaylanamayan kayıtları false bırak.
 4. Şablonların kopyalarını kullanabilir veya doğrudan doldurabilirsin; PHYSIOLOAD_CAMERA_VIEW_MAP ve PHYSIOLOAD_POSE_LABEL_MAP ile yolları ver. Yeniden yalnız son hücreyi çalıştır. Fit3D dahil doğrulanmış adayların seçilen referans koordinatları yeniden üretilir; başarılı ve başarısız kayıtlar ayrı CSV olur. Review limit daha fazla aday gerekirse artırılır. 150 hedefi + önceden belirlenen 50 rezerv hata değerlerine bakılmadan seçilir.
 5. prevalidation_coverage.csv hedef karşılanmışsa 03–08 çalıştır. Model başarısızlıkları gizlenmez; 08 en az üç ortak açı ve geçerli kapsamı yeniden kontrol eder. 02 ağır tarama yeniden gerektiğinde imzalı çoklu tablo checkpoint'i kullanılır; önceki tarama sonuçlarını silme. Onaysız statik eşikler fixed_pilot kalır; pilot bağımsız test değildir.
 6. 08 G1–G10 tasarım/teknik/deney kanıtı ayrımını, H1–H6 ve AS/HP raporlarını üretir. Sentetik test gerçek biyomekanik doğruluk değildir. Ana deney için geliştirmede gerekçeli statik ve kalite protokolü kilidi gerekir; final bağımsız test ancak bu koşullarda raporlanır.
 
 İlerleme terminal ASCII, sonuç tabloları Jupyter/Pandas. Lisanslı görüntüler ve kanıt dosyaları Git'e eklenmez. 
 
-Statik tarama checkpoint ve geçmişi `data/interim/v1/` altında; poz çıkarım checkpoint'leri `users/berk-can/models/checkpoints/v1/<experiment_id>/pose_checkpoint/` altında. Taşınan kanıt JSON dosyalarındaki eski mutlak review_path değerleri kaynak silinmeden çalışabilir; kaynak silinecekse inceleme yolunu ve dosya özetini doğrulayın. Ham arşiv ve runtime v2 cache değişmez.
+Statik tarama checkpoint ve geçmişi `data/interim/design_final/` altında; poz çıkarım checkpoint'leri `users/berk-can/models/checkpoints/design_final/four_model_pilot/pose_checkpoint/` altında. Yol çözümleyici eski mutlak inceleme yollarını fiziksel düzenle eşler; dosya özetleri doğrulanmadan kanıt kaydı değiştirilmez. Ham arşiv ve runtime v2 cache değişmez.
 
 ## 02a — Manuel referans incelemesi
 

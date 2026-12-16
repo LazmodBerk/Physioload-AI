@@ -1,5 +1,10 @@
 # Genişletilmiş mühendislik tasarımı — v1_design_extended
 
+`v1_design_extended` bilimsel kimliktir. Drive'daki fiziksel sürüm klasörü
+`design_final`, kayıtlı pilot klasörü `four_model_pilot` ve dört modelli çıkarım
+klasörü `four_model_inference` olarak çözülür. Manifestlerdeki eski kimlikler ve
+SHA256 değerleri değiştirilmez; bkz. [final storage layout](final-storage-layout.md).
+
 Eski v1 deneyleri, 03a ve 06a pilotları korunur. Bu çalışma ayrı bir keşifsel pilot; bağımsız test değildir. B risk hesabı kapalıdır. Sonuçların iyileşmesi zorunlu değildir.
 
 Her notebookun ilk kod hücresinden önce çalıştırın (kernel değişirse tekrarlayın):

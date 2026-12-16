@@ -1,0 +1,33 @@
+{
+  "archive_name": "PhysioLoad_AI_Design_Legacy_Archive",
+  "archive_folder_id": "1E3vrbyn0u_KMeN_TN-WVvZ2J1Ok3GvBy",
+  "verified_on": "2026-12-16",
+  "folder_count": 128,
+  "file_count": 4678,
+  "total_bytes": 2338251234,
+  "sha256_verified_files": 4678,
+  "sha256_missing_files": 0,
+  "known_file_hashes": {
+    "source_backups/physioload_source_legacy.zip": "cd2196293206bdc380939b6726e25fbb052a218d85fda2cf08da2788f34c15b6",
+    "legacy_outputs/extended_model_benchmark_legacy.zip": "99a6d066bb0a0a2574631b68cfffd89bfed8d95fbd636c54ec79d5f37adb2ea2"
+  },
+  "moves": [
+    ["data/metadata/v1", "legacy_data/metadata_v1"],
+    ["data/interim/v1", "legacy_data/interim_v1"],
+    ["data/processed/v1", "legacy_data/processed_v1"],
+    ["data/splits/v1", "legacy_data/splits_v1"],
+    ["users/berk-can/models/calibrators/v1", "legacy_models/calibrators_v1"],
+    ["users/berk-can/models/checkpoints/v1", "legacy_models/checkpoints_v1"],
+    ["users/berk-can/outputs/predictions/v1", "legacy_outputs/predictions_v1"],
+    ["users/berk-can/outputs/metrics/v1", "legacy_outputs/metrics_v1"],
+    ["users/berk-can/outputs/figures/v1", "legacy_outputs/figures_v1"],
+    ["users/berk-can/outputs/reports/v1", "legacy_outputs/reports_v1"],
+    ["users/berk-can/outputs/logs/v1", "legacy_outputs/logs_v1"],
+    ["users/berk-can/outputs/extended_benchmark/v1", "legacy_outputs/extended_benchmark_v1"],
+    ["users/berk-can/old_outputs_20261207", "legacy_outputs/old_outputs"],
+    ["users/berk-can/outputs/camera_view_pilot", "legacy_outputs/camera_view_pilot"],
+    ["users/berk-can/outputs/extended_benchmark/PhysioLoad_AI_extended_model_benchmark_53c8b4477adb3544.zip", "legacy_outputs/extended_model_benchmark_legacy.zip"],
+    ["code/physioload-source.zip", "source_backups/physioload_source_legacy.zip"]
+  ],
+  "notes": "Folder moves preserve Drive file IDs. Original scientific manifests, dates, experiment IDs, Git commits, and per-file SHA256 values were not rewritten."
+}
