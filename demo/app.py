@@ -127,10 +127,14 @@ def main():
                 st.success("Model hazır.")
             except Exception as exc: st.error("Model yüklenemedi: "+str(exc))
         st.caption("İlk ağırlık indirmesi internet gerektirebilir. Kareler diske yazılmaz.")
+    mode=st.radio("Görüntü kaynağı",["Kamera","Tek fotoğraf (yedek)"],horizontal=True)
+    if mode!="Kamera":
+        captured=st.file_uploader("JPG / PNG",type=["jpg","jpeg","png"])
     left,right=st.columns([1,1])
-    with left:
-        mode=st.radio("Görüntü kaynağı",["Kamera","Tek fotoğraf (yedek)"],horizontal=True)
-        captured=st.camera_input("Kare yakala") if mode=="Kamera" else st.file_uploader("JPG / PNG",type=["jpg","jpeg","png"])
+    left.caption("Orijinal görüntü")
+    right.caption("İşlenmiş görüntü")
+    if mode=="Kamera":
+        captured=left.camera_input("Kare yakala",label_visibility="collapsed")
     if captured is None:
         st.session_state.pop("demo_pose",None)
         with right: st.write("Kare yakalandığında sonuç burada görünür.")
@@ -154,6 +158,8 @@ def main():
             st.session_state.pop("demo_pose",None)
             st.error("Analiz tamamlanamadı: "+str(exc));return
     _,image,pose=cached
+    if mode!="Kamera":
+        left.image(image,use_container_width=True)
     with left:
         with st.expander("İsteğe bağlı bağımsız RGB incelemesi"):
             st.caption("Asimetri yalnız bu karede iki diz zinciri aynı karşılaştırılabilir görüntü düzlemindeyse ve operatör bunu RGB üzerinden ayrı incelemişse hesaplanır. Bu onay B açısını doğrulamaz.")
