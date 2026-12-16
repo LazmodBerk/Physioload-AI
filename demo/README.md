@@ -34,13 +34,19 @@ Diz asimetrisi için operatörün bu kareye özgü bağımsız RGB incelemesi ve
 gerekçe kaydı gereklidir; bu klinik veya otomatik düzlem doğrulaması değildir.
 Koşul sağlanmıyorsa sonuç yoktur. Diğer ölçümlerin kararını etkilemez.
 
-Eşikler: demo/pilot_thresholds.json, önceki nihai iki modelli pilot
-engineering_prevalidation_30682ec36a02a51f, 8b32461,
-metrics/validation_profile_thresholds.csv. Tam hassasiyetli 18 profil,
-7 validation_pilot ve 11 fixed_pilot (0,50). Yeni kalibrasyon yapılmaz.
+Eşikler: demo/pilot_thresholds.json, genişletilmiş dört modelli tasarım
+pilotunun MediaPipe eşikleri (engineering_prevalidation_da9b41bb475921df, 50bf63d).
+Kaynak: 06 threshold_lock/manifest.json; SHA256 snapshot içinde kayıtlı.
+Tam hassasiyetli 18 profil: 6 validation_pilot, 12 fixed_pilot (0,50).
+Asimetri ve antropometrik X/Y için sabit pilot eşikler, bağımsız doğrulama yok.
 C,V,G,U değerleri, B eksikliği, kullanılan profil, eşik türü ve gerekçe
 ayrı görünür. B mevcut değilse sıfır kabul edilmez. Risk kalibre hata
 olasılığı değildir. Nihai eşik onayı veya bağımsız test yoktur.
+
+Mevcut deneyin 150 seçilmiş ana karesindeki kayıtlı MediaPipe koordinatları
+üzerinden demo formülleri bağımsız olarak yeniden hesaplandığında 1350/1350
+geometrik adayın kabul/ret/hesaplanamaz durumları notebook 07 ile eşleşti.
+Bu kayıtlı koordinat denetimidir, yeni MediaPipe çıkarımı veya klinik test değildir.
 
 ## B ön deneyi — ayrı notebook
 

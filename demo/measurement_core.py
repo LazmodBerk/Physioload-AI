@@ -27,7 +27,7 @@ LABELS.update(trunk_orientation="Gövde yönelimi",left_shank_orientation="Sol k
 UNITS={k:"°" for k in LABELS}
 UNITS.update(com_projection_x=" px",com_projection_y=" px",external_force=" N",moment_arm=" m",external_moment=" N·m")
 # These are the exact archive values, loaded from a versioned snapshot in the app.
-PILOT_ID="engineering_prevalidation_30682ec36a02a51f"
+PILOT_ID="engineering_prevalidation_da9b41bb475921df"
 @dataclass(frozen=True)
 class Decision:
     name: str

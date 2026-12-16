@@ -9,7 +9,7 @@ Uygun fiziksel referans ve danışman onayı olmadan bu kapsam genişletilmez.
 ## Tasarımda
 - 150 pilot kare, 4 poz modeli; önceki deney arşivleri korunur.
 - Dokuz 2B gösterge ve koşullu mekanik girdilerin geçersizlik durumu.
-- Kalite Kapısı tasarımı; 18 kayıtlı pilot eşik profili, yeni eşik yok.
+- Kalite Kapısı tasarımı; güncel genişletilmiş deneyden 18 kayıtlı MediaPipe pilot eşik profili.
 - B matematiksel tanım, sentetik kontroller ve ayrı keşifsel 06a notebook.
 - Tek kare demo, ölçüm bazlı açıklanabilir karar; kayıt/klinik yorum yok.
 
@@ -24,7 +24,7 @@ hata ve performans karşılaştırması.
 27–28: bütünleşik prototip, rapor, sunum.
 Bu önerilen ayrıntılandırma danışman onayının yerine geçmez.
 
-## Kayıtlı verilerle demo uyum denetimi
+## Tarihsel v1 kayıtlı verilerle demo uyum denetimi
 Ana arşiv: engineering_prevalidation_30682ec36a02a51f (8b32461).
 Ek arşiv: extended_model_benchmark_53c8b4477adb3544.
 - 150 MediaPipe kare × 9 geometrik gösterge = 1350 aday.
@@ -59,3 +59,17 @@ tahmini B 6,487330°; referans B 6,738806°. Validation: 4,492928°,
 ve karar algoritması korunur. Bu, B'nin her koşulda yararsızlığını
 kanıtlamaz. Bağımsız test ve yeni kalibrasyon bitirme dönemindedir.
 Yerel kamera testi ve güncel tam pytest sonucu henüz doğrulanmadı.
+
+
+## Genişletilmiş tasarım (15 Aralık 2026) — güncel demo
+Deney: engineering_prevalidation_da9b41bb475921df; kaynak 50bf63d.
+150 ana + 50 rezerv; 12 kişi, 5 duruş, 5 görünüm. 30 denetim / 28 uyum.
+Dört modelin ortak değerlendirilebilir kare sayısı 148; 08 ön doğrulama
+150 değerlendirilebilir kare hedefi false. Bu eksiklik saklanmaz; danışman
+kapsam kararı veya önceden tanımlı rezerv protokolü gerekir.
+06 eşikleri onaylı nihai eşik değildir. Demo 6 validation_pilot ve 12
+fixed_pilot MediaPipe profilini kullanır; B kullanılmaz. Arşivlenen
+koordinatlarla formüllerin bağımsız yeniden hesabında 1350/1350 karar
+aynı, azami risk farkı 9.53e-14 ve kabul edilen değer farkı 3.13e-12.
+Bu tam pytest, yeni kamera çıkarımı veya bağımsız test değildir.
+Eşik manifesti SHA256: 52b0f8f9aa5b4380d7e83b2d5acf0d9fb3db851e4a65542653d11d8630c406a3.
