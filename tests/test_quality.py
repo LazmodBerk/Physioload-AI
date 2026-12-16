@@ -2,6 +2,11 @@ from physioload.physical_validity import PhysicalValidityContext, assess_physica
 from physioload.quality import MeasurementStatus, QualityFeatures, QualityGate
 
 
+class FailIfScoredGate(QualityGate):
+    def score(self, features):
+        raise AssertionError("fiziksel olarak hesaplanamayan çıktı puanlanmamalı")
+
+
 def test_valid_angle_survives_missing_metric_scale():
     decision = QualityGate().evaluate(
         QualityFeatures(0.95, 0.95, 5.0, 0.05, False, True, 0.10),
@@ -29,4 +34,12 @@ def test_external_moment_requires_complete_load_definition():
     result = assess_physical_validity("external_moment", context)
     assert not result.computable
     assert "load_application_point_missing" in result.reasons
+
+
+def test_physical_invalidity_is_checked_before_scoring():
+    decision = FailIfScoredGate().evaluate(
+        QualityFeatures(0.95, 0.95, 5.0, 0.05, False, False, 0.10),
+        requested_outputs=["external_moment"],
+    )
+    assert decision.outputs["external_moment"].status is MeasurementStatus.NOT_COMPUTABLE
 

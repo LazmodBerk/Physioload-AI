@@ -28,7 +28,20 @@ Thumbs.db
 .github_token
 .physioload_user
 
+# Versioned experiment roots can contain licensed data and private review images.
+data/*/
+!data/archives/
+!data/raw/
+!data/metadata/
+!data/interim/
+!data/processed/
+!data/splits/
+
 # Licensed/private datasets
+data/archives/**
+!data/archives/
+!data/archives/.gitkeep
+data/local-runtime/**
 data/raw/**
 !data/raw/**/
 !data/raw/**/.gitkeep
@@ -54,9 +67,14 @@ outputs/**
 
 # Runtime packages
 *.zip
+*.tar
+*.tar.gz
 *.pt
 *.pth
 *.onnx
 *.pkl
 *.joblib
 
+
+# User-specific experiment artifacts and private reference review
+users/**

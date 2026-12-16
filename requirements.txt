@@ -11,14 +11,16 @@ pyyaml>=6,<7
 tqdm>=4.66,<5
 joblib>=1.3,<2
 jupyterlab>=4,<5
+nbformat>=5,<6
+nbconvert>=7,<8
 ipykernel>=6,<8
 ipywidgets>=8,<9
 pytest>=8,<10
 
 # Poz kestirimi
-mediapipe==0.10.21
-rtmlib>=0.0.13,<1
-onnxruntime>=1.18,<2
+mediapipe==0.10.35
+rtmlib==0.0.16
+onnxruntime==1.32.0
 
 # Eğitim / GPU
 torch>=2.2,<3

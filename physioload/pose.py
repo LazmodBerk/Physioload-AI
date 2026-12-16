@@ -18,6 +18,7 @@ class PoseResult:
     names: tuple[str, ...]
     backend: str
     inference_ms: float
+    visibility: np.ndarray | None = None
 
 
 class PoseEstimator(Protocol):
@@ -57,6 +58,7 @@ class MediaPipePoseEstimator:
             cache_root.mkdir(parents=True, exist_ok=True)
             model_path = cache_root / "pose_landmarker_heavy.task"
         model_path = Path(model_path)
+        self.model_path = model_path
         if not model_path.exists():
             print(f"Downloading MediaPipe pose model -> {model_path}")
             urlretrieve(self.MODEL_URL, model_path)
@@ -87,9 +89,10 @@ class MediaPipePoseEstimator:
             raise RuntimeError("MediaPipe did not detect a pose")
         landmarks = output.pose_landmarks[0]
         keypoints = np.asarray([[p.x * width, p.y * height] for p in landmarks], dtype=float)
-        confidence = np.asarray([p.visibility or p.presence for p in landmarks], dtype=float)
+        confidence = np.asarray([np.nan if p.presence is None else p.presence for p in landmarks], dtype=float)
+        visibility = np.asarray([np.nan if p.visibility is None else p.visibility for p in landmarks], dtype=float)
         names = self.LANDMARK_NAMES
-        return PoseResult(keypoints, confidence, names, self.name, elapsed_ms)
+        return PoseResult(keypoints, confidence, names, self.name, elapsed_ms, visibility)
 
 
 class RTMPoseEstimator:

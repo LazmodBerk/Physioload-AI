@@ -7,17 +7,18 @@ $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $VenvDir = Join-Path $ProjectRoot ".venv"
 
 $Directories = @(
-    "data/raw/fit3d", "data/raw/human36m", "data/raw/other",
-    "data/metadata", "data/interim/static_frames", "data/processed", "data/splits",
-    "models/checkpoints", "models/calibrators",
-    "outputs/predictions", "outputs/metrics", "outputs/figures", "outputs/reports", "outputs/logs"
+    "data/raw/fit3d", "data/raw/human36m", "data/raw/mpi_inf_3dhp", "data/raw/other",
+    "data/metadata/v1", "data/interim/v1", "data/processed/v1", "data/splits/v1",
+    "models/checkpoints/v1", "models/calibrators/v1",
+    "outputs/predictions/v1", "outputs/metrics/v1", "outputs/figures/v1", "outputs/reports/v1",
+    "outputs/logs/v1", "outputs/figures/v1/reference_review"
 )
 foreach ($Directory in $Directories) {
     New-Item -ItemType Directory -Force -Path (Join-Path $ProjectRoot $Directory) | Out-Null
 }
 
 if (-not (Test-Path (Join-Path $VenvDir "Scripts/python.exe"))) {
-    py -3.11 -m venv $VenvDir
+    py -3.13 -m venv $VenvDir
 }
 
 $Python = Join-Path $VenvDir "Scripts/python.exe"

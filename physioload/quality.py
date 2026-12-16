@@ -111,16 +111,28 @@ class QualityGate:
             load_application_point_defined=features.load_definition_valid,
             load_direction_defined=features.load_definition_valid,
         )
-        score = self.score(features)
-        reliability_reasons = self._reliability_reasons(features, score)
+        # Fiziksel hesaplanabilirlik güvenilirlikten önce denetlenir. Böylece
+        # fiziksel olarak tanımlanamayan bir çıktı için güven puanı hesaplanmaz.
+        physical_results = {
+            output: assess_physical_validity(output, context) for output in requested
+        }
+        computable_outputs = {
+            output for output, result in physical_results.items() if result.computable
+        }
+        score = self.score(features) if computable_outputs else None
+        reliability_reasons = (
+            self._reliability_reasons(features, score) if score is not None else ()
+        )
         decisions: dict[str, OutputDecision] = {}
         for output in requested:
-            physical = assess_physical_validity(output, context)
+            physical = physical_results[output]
             if not physical.computable:
                 decisions[output] = OutputDecision(output, MeasurementStatus.NOT_COMPUTABLE, None, physical.reasons)
             elif reliability_reasons:
+                assert score is not None
                 decisions[output] = OutputDecision(output, MeasurementStatus.REJECTED, score, reliability_reasons)
             else:
+                assert score is not None
                 decisions[output] = OutputDecision(output, MeasurementStatus.ACCEPTED, score, ())
         return QualityDecision(decisions)
 

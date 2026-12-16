@@ -13,6 +13,16 @@ Referans eklem verileri poz modelinin girdisi değildir; yalnızca hata analizi
 ve A0-A4 değerlendirme hattında kullanılır.
 """
 
+from .data import (
+    CANONICAL_DATASETS,
+    RAW_DATASET_DIRECTORIES,
+    SampleRecord,
+    assert_no_group_leakage,
+    canonical_dataset_name,
+    dataset_fingerprint,
+    group_split,
+    write_manifest,
+)
 from .geometry import (
     SegmentMass,
     approximate_com_2d,
@@ -22,6 +32,13 @@ from .geometry import (
     joint_angle_degrees,
     monte_carlo_angle_uncertainty,
     segment_orientation_degrees,
+)
+from .metrics import (
+    classification_auc,
+    mae,
+    pck,
+    risk_coverage,
+    rmse,
 )
 from .physical_validity import (
     PhysicalValidityContext,
@@ -40,20 +57,6 @@ from .sensitivity import (
     LandmarkImpact,
     error_impact_map,
     measurement_sensitivity_profile,
-)
-from .data import (
-    SampleRecord,
-    assert_no_group_leakage,
-    dataset_fingerprint,
-    group_split,
-    write_manifest,
-)
-from .metrics import (
-    classification_auc,
-    mae,
-    pck,
-    risk_coverage,
-    rmse,
 )
 
 __all__ = [
@@ -82,8 +85,11 @@ __all__ = [
     "measurement_sensitivity_profile",
     "error_impact_map",
     # data management
+    "CANONICAL_DATASETS",
+    "RAW_DATASET_DIRECTORIES",
     "SampleRecord",
     "assert_no_group_leakage",
+    "canonical_dataset_name",
     "dataset_fingerprint",
     "group_split",
     "write_manifest",

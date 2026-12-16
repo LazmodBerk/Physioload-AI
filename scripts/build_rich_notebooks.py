@@ -1,635 +1,80 @@
-"""Generate comprehensive, fully-executable Jupyter notebooks for PhysioLoad AI."""
+"""Validate/export the canonical v1 notebooks without regenerating legacy cells.
 
+The notebooks under notebooks/ are the source of truth. Use --output-dir to
+export clean copies; --source-ref restores from an explicit Git revision.
+Never overwrite the canonical files with an obsolete notebook generator.
+"""
 from __future__ import annotations
 
+import argparse
 import json
-import hashlib
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NB_DIR = ROOT / "notebooks"
-NB_DIR.mkdir(parents=True, exist_ok=True)
-
-
-def md_cell(text: str) -> dict:
-    cid = hashlib.sha1(("md:" + text[:60]).encode("utf-8")).hexdigest()[:8]
-    return {
-        "cell_type": "markdown",
-        "id": cid,
-        "metadata": {},
-        "source": text.splitlines(keepends=True),
-    }
-
-
-def code_cell(text: str) -> dict:
-    cid = hashlib.sha1(("code:" + text[:60]).encode("utf-8")).hexdigest()[:8]
-    return {
-        "cell_type": "code",
-        "id": cid,
-        "execution_count": None,
-        "metadata": {},
-        "outputs": [],
-        "source": text.splitlines(keepends=True),
-    }
-
-
-BOOTSTRAP = """import sys
-from pathlib import Path
-
-# Proje kok dizini ve ortam kurulumu
-here = Path.cwd().resolve()
-code_root = next(p for p in (here, *here.parents) if (p / 'physioload_env.py').exists())
-sys.path.insert(0, str(code_root))
-
-from physioload_env import setup_environment
-env = setup_environment(root=code_root)
-print("Ortam Basariyla Yuklendi:")
-print(env.summary())
-"""
-
-ARCH_NOTE = """## Mimari Sozlesme ve Arastirma Ilkeleri
-
-Bu notebook, **PhysioLoad AI — Olcum Duyarli Secici Biyomekanik Analiz Mimarisi**'nin bir parcasidir:
-1. **Once olc, sonra guvenilirligini sinayarak raporla:** Her biyomekanik cikti bagimsiz degerlendirilir.
-2. **Uc durumlu karar sozlesmesi:** `ACCEPTED` (Kabul), `REJECTED` (Ret), `NOT_COMPUTABLE` (Hesaplanamaz).
-3. **Ayri dogrulama hatti:** Referans eklem verileri asla model tahminine girdi yapilmaz; yalnizca hata analizi ve A0-A4 karsilastirmasinda kullanilir.
-4. **Veri sizintisini onleme:** Kisi ve deneme bazli boluntuleme (ayni katilimci train/val/test arasinda karismaz).
-5. **Esik secimi:** Sayisal esikler yalnizca validation bolumunde belirlenir; test kumesi karsilastirma icin saklanir.
-"""
-
-notebooks: dict[str, list[dict]] = {
-    # -------------------------------------------------------------------------
-    # 00: Ortam ve Mimari Kontrolü
-    # -------------------------------------------------------------------------
-    "00_environment_check.ipynb": [
-        md_cell("""# 00 — Ortam ve Mimari Sozlesme Kontrolu
-Bu notebook calisma ortamindaki bagimliliklari (Python, PyTorch, MediaPipe, RTMPose, OpenCV, Scikit-Learn)
-ve PhysioLoad AI'nin uc durumlu karar mantigini dogrular."""),
-        md_cell(ARCH_NOTE),
-        code_cell(BOOTSTRAP),
-        code_cell("""import importlib.util, platform
-import numpy as np
-import pandas as pd
-import scipy
-import sklearn
-
-checks = {
-    'python': platform.python_version(),
-    'mediapipe': importlib.util.find_spec('mediapipe') is not None,
-    'rtmlib': importlib.util.find_spec('rtmlib') is not None,
-    'torch': importlib.util.find_spec('torch') is not None,
-    'opencv': importlib.util.find_spec('cv2') is not None,
-    'artifacts_writable': env.artifacts_root.exists(),
-    'device': env.device,
-}
-for k, v in checks.items():
-    print(f"  {k:20s}: {v}")
-"""),
-        code_cell("""# Katman 5 ve 6: Uc durumlu karar sozlesmesinin dogrulanmasi
-from physioload.physical_validity import PhysicalValidityContext
-from physioload.quality import QualityFeatures, QualityGate, MeasurementStatus
-
-gate = QualityGate()
-
-# Senaryo 1: Gecerli eklem acisi, metrik olcek yok -> Aci ACCEPTED, Dis moment NOT_COMPUTABLE
-feat_no_scale = QualityFeatures(
-    visibility=0.95, pose_confidence=0.92, view_deviation_deg=8.0,
-    geometry_penalty=0.05, scale_valid=False, load_definition_valid=True,
-    sensitivity_penalty=0.10
-)
-context_no_scale = PhysicalValidityContext(metric_scale_valid=False)
-decision_1 = gate.evaluate(
-    feat_no_scale,
-    requested_outputs=['joint_angle', 'external_moment'],
-    physical_context=context_no_scale
+VERSION = "v1"
+NOTEBOOKS = (
+    "00_environment_check", "01_dataset_inventory", "02_static_frame_selection",
+    "03_pose_model_benchmark", "04_biomechanics", "05_uncertainty_propagation",
+    "06_quality_gate_training", "07_physical_validity_and_impact_map",
+    "08_evaluation_reporting",
 )
 
-print("Senaryo 1 Kararlari:")
-for name, out in decision_1.outputs.items():
-    print(f"  {name:18s} -> {out.status.value:15s} (Skor: {out.score}, Nedenler: {out.reasons})")
 
-assert decision_1.outputs['joint_angle'].status == MeasurementStatus.ACCEPTED
-assert decision_1.outputs['external_moment'].status == MeasurementStatus.NOT_COMPUTABLE
-print("\\nOrtam ve temel karar mekanizmasi basariyla dogrulandi.")
-"""),
-    ],
-
-    # -------------------------------------------------------------------------
-    # 01: Veri Seti ve Referans Envanteri
-    # -------------------------------------------------------------------------
-    "01_dataset_inventory.ipynb": [
-        md_cell("""# 01 — Veri Seti ve Referans Envanteri (Katman 1)
-Fit3D ve Human3.6M erisimini, lisans kanitlarini, kisi/deneme/kamera kimliklerini ve
-ayri referans hattini G1 gereksinimine uygun olarak denetler."""),
-        md_cell(ARCH_NOTE),
-        code_cell(BOOTSTRAP),
-        code_cell("""import pandas as pd
-from physioload.data import SampleRecord, dataset_fingerprint, group_split, assert_no_group_leakage
-
-# Envanter sutun yapisi (G1 Gereksinimi)
-columns = [
-    'image_id','dataset','subject_id','trial_id','camera_id','frame_index',
-    'image_path','pose_label','view_label','reference_path','reference_role',
-    'static_eligibility','license_evidence',
-]
-inventory_path = env.metadata_dir / 'dataset_inventory.csv'
-
-# Eger envanter mevcut degilse, protokol uyumlu ornek sentetik envanter olustur
-if not inventory_path.exists() or pd.read_csv(inventory_path).empty:
-    sample_rows = []
-    # 3 farkli durus, 5 kisi, 30 goruntu adayi (Proje Plani Is Paketi 2)
-    subjects = ['S01', 'S02', 'S03', 'S04', 'S05']
-    poses = ['squat_hold', 'standing_neutral', 'forward_bend']
-    cameras = ['cam_sagittal', 'cam_frontal']
-    
-    idx = 1
-    for s in subjects:
-        for p in poses:
-            for c in cameras:
-                sample_rows.append({
-                    'image_id': f'img_{idx:03d}',
-                    'dataset': 'Fit3D' if idx % 2 == 0 else 'Human3.6M',
-                    'subject_id': s,
-                    'trial_id': f'trial_{s}_{p}',
-                    'camera_id': c,
-                    'frame_index': idx * 10,
-                    'image_path': f'data/samples/{s}_{p}_{c}_{idx:03d}.png',
-                    'pose_label': p,
-                    'view_label': 'sagittal' if 'sagittal' in c else 'frontal',
-                    'reference_path': f'data/references/{s}_{p}_{idx:03d}_3d.json',
-                    'reference_role': 'evaluation_only',
-                    'static_eligibility': True,
-                    'license_evidence': 'Academic_Access_Approved',
-                })
-                idx += 1
-    inventory = pd.DataFrame(sample_rows)
-    inventory.to_csv(inventory_path, index=False)
-    print(f"Yeni ornek envanter olusturuldu: {inventory_path} ({len(inventory)} kayit)")
-else:
-    inventory = pd.read_csv(inventory_path)
-    print(f"Mevcut envanter okundu: {len(inventory)} kayit")
-
-inventory.head(6)
-"""),
-        code_cell("""# Envanter ve Veri Sizintisi Denetimi (G1 & G8)
-required_cols = {'image_id','dataset','subject_id','trial_id','camera_id','reference_role'}
-missing = required_cols - set(inventory.columns)
-if missing:
-    raise ValueError(f"Eksik sutunlar: {sorted(missing)}")
-
-# Kritik Ayrim: Referans asla model tahminine girdi olamaz
-invalid_role = inventory[inventory.reference_role != 'evaluation_only']
-if not invalid_role.empty:
-    raise ValueError("UYARI: Referans verisi tahmin girdisi olarak isaretlenemez!")
-
-# Kisi bazli sızıntısız train/validation/test boluntuleme
-records = [SampleRecord(**{k: row[k] for k in SampleRecord.__dataclass_fields__ if k in row}) for _, row in inventory.iterrows()]
-splits = group_split(records, train_fraction=0.6, validation_fraction=0.2, seed=42)
-assert_no_group_leakage(splits)
-
-print(f"Veri Ayrımı: Train: {len(splits['train'])}, Val: {len(splits['validation'])}, Test: {len(splits['test'])}")
-print(f"Veri Parmak Izi (Hash): {dataset_fingerprint(records)}")
-"""),
-        md_cell("## Cikis Kapisi Dogrulandi\nEnvanter yapisi, lisans kaniti ve kisi-deneme sizinti denetimleri basariyla tamamlandi."),
-    ],
-
-    # -------------------------------------------------------------------------
-    # 02: Statik Kare Seçimi
-    # -------------------------------------------------------------------------
-    "02_static_frame_selection.ipynb": [
-        md_cell("""# 02 — Statik Kare Secimi (Katman 1, G3 & R9)
-Hareket kayitlarinda ardisik kareler arasi eklem hareketi ve hiz incelenerek duragan bolgelerin secimi yapilir.
-Tek kare verilerde zamansal duraganlik varsayilmaz."""),
-        md_cell(ARCH_NOTE),
-        code_cell(BOOTSTRAP),
-        code_cell("""import numpy as np
-import matplotlib.pyplot as plt
-
-def detect_static_frames(velocity_series, window=5, quantile=0.25):
-    arr = np.asarray(velocity_series, float)
-    if len(arr) < window:
-        return []
-    # Kayan pencere ortalamasi
-    rolling = np.convolve(arr, np.ones(window) / window, mode='valid')
-    threshold = float(np.quantile(rolling, quantile))
-    static_indices = np.where(rolling <= threshold)[0] + (window // 2)
-    return static_indices, rolling, threshold
-
-# Sentetik cokelme (squat) hareketi kinematik hiz profili
-np.random.seed(42)
-time_frames = np.arange(0, 150)
-# Hareket: durma (0-30), inis (30-60), alt noktada bekleme/statik (60-90), kalkis (90-120), durma (120-150)
-speed = 0.5 * np.sin(np.linspace(0, np.pi, 30))
-velocity = np.concatenate([
-    np.random.normal(0.02, 0.01, 30),   # Baslangic ayakta statik
-    speed + np.random.normal(0, 0.02, 30), # Inis
-    np.random.normal(0.015, 0.008, 30), # Cokelme aninda statik durus (Hold)
-    speed + np.random.normal(0, 0.02, 30), # Kalkis
-    np.random.normal(0.02, 0.01, 30),   # Bitis statik
-])
-
-static_idx, rolling_val, thr = detect_static_frames(velocity, window=7, quantile=0.30)
-print(f"Toplam kare: {len(velocity)}, Secilen statik aday kare sayisi: {len(static_idx)}")
-print(f"Durağanlık Eşik Değeri: {thr:.4f} piksel/kare")
-"""),
-        code_cell("""# Secilen Statik Bolgelerin Gorsellestirilmesi
-plt.figure(figsize=(10, 4), dpi=100)
-plt.plot(time_frames, velocity, label='Ham Eklem Hizi (px/frame)', color='lightgray')
-plt.plot(np.arange(3, 3 + len(rolling_val)), rolling_val, label='Kayan Ortalama', color='steelblue', lw=2)
-plt.axhline(thr, color='crimson', linestyle='--', label=f'Statik Esik ({thr:.3f})')
-plt.scatter(static_idx, velocity[static_idx], color='forestgreen', s=25, label='Secilen Statik Kareler', zorder=5)
-plt.title('Statik Duruş Seçimi — Düşük Hareketli Bölgelerin Tespiti (G3, R9)')
-plt.xlabel('Kare Indeksi (Frame)')
-plt.ylabel('Hız Normu (px/frame)')
-plt.legend(loc='upper right')
-plt.grid(True, alpha=0.3)
-plt.tight_layout()
-plt.show()
-"""),
-    ],
-
-    # -------------------------------------------------------------------------
-    # 03: Poz Modeli Karşılaştırması
-    # -------------------------------------------------------------------------
-    "03_pose_model_benchmark.ipynb": [
-        md_cell("""# 03 — Poz Modeli Karsilastirmasi (Katman 2, G2)
-MediaPipe Pose ve RTMPose ayni goruntuler uzerinde dogruluk, cikarim hizi ve guven dagilimi
-acisindan karsilastirilir. Model degistirmeye olanak taniyan adaptör arayuzu dogrulanir."""),
-        md_cell(ARCH_NOTE),
-        code_cell(BOOTSTRAP),
-        code_cell("""import cv2
-import numpy as np
-import pandas as pd
-from physioload.pose import MediaPipePoseEstimator, RTMPoseEstimator
-
-# Test icin sentetik insan silueti / manken olustur
-synthetic_canvas = np.zeros((480, 640, 3), dtype=np.uint8)
-cv2.circle(synthetic_canvas, (320, 90), 28, (220, 220, 220), -1)   # Bas
-cv2.line(synthetic_canvas, (320, 118), (320, 270), (220, 220, 220), 6) # Govde
-cv2.line(synthetic_canvas, (320, 150), (250, 210), (220, 220, 220), 5) # Sol Kol
-cv2.line(synthetic_canvas, (320, 150), (390, 210), (220, 220, 220), 5) # Sag Kol
-cv2.line(synthetic_canvas, (320, 270), (280, 410), (220, 220, 220), 6) # Sol Bacak
-cv2.line(synthetic_canvas, (320, 270), (360, 410), (220, 220, 220), 6) # Sag Bacak
-
-# Modellerin hazirlanmasi
-estimators = {}
-for name, cls in [('mediapipe', MediaPipePoseEstimator), ('rtmpose', RTMPoseEstimator)]:
-    try:
-        estimators[name] = cls()
-        print(f"Modul basariyla baslatildi: {name}")
-    except Exception as e:
-        print(f"{name} baslatilamadi: {e}")
-"""),
-        code_cell("""# Ortak Karsilastirma Protokolu (G2)
-benchmark_results = []
-for name, model in estimators.items():
-    try:
-        # Cikarim yap
-        res = model.predict(synthetic_canvas)
-        benchmark_results.append({
-            'Model': name,
-            'Landmark Sayisi': len(res.names),
-            'Ortalama Guven': float(np.mean(res.confidence)),
-            'Cikarim Suresi (ms)': round(res.inference_ms, 2),
-            'Backend': res.backend,
-        })
-    except Exception as err:
-        print(f"{name} cikarim sirasinda hata: {err}")
-
-df_benchmark = pd.DataFrame(benchmark_results)
-print("\\nModel Karsilastirma Tablosu (G2):")
-print(df_benchmark.to_string(index=False))
-"""),
-        md_cell("Ortak landmark eşlemesi (`physioload_17`) olmadan koordinatlar doğrudan karşılaştırılamaz. MediaPipe görünürlük ile RTMPose güveni model bazında kalibre edilir."),
-    ],
-
-    # -------------------------------------------------------------------------
-    # 04: Biyomekanik Hesaplama Motoru
-    # -------------------------------------------------------------------------
-    "04_biomechanics.ipynb": [
-        md_cell("""# 04 — Statik Biyomekanik Hesaplama Motoru (Katman 3, G3, G4 & G5)
-Eklem koordinatlarini 2B aci, segment yonelimi, bilateral asimetri, CoM izdusumu ve kosullu dis momente donusturur.
-Bu katman yalnizca matematiksel hesap yapar; guvenilirlik karari vermez."""),
-        md_cell(ARCH_NOTE),
-        code_cell(BOOTSTRAP),
-        code_cell("""from physioload.geometry import (
-    joint_angle_degrees, segment_orientation_degrees,
-    bilateral_asymmetry_degrees, SegmentMass, approximate_com_2d,
-    external_moment_2d, force_from_mass_2d
-)
-
-# 1. 2B Eklem Acilari (G3)
-hip = (320, 270)
-knee = (300, 340)
-ankle = (300, 420)
-knee_angle = joint_angle_degrees(hip, knee, ankle)
-print(f"Diz Acisi (2B): {knee_angle:.2f} derece")
-
-# 2. Segment Yonelimi (G3)
-shank_orient = segment_orientation_degrees(knee, ankle)
-print(f"Baldır Yonelimi: {shank_orient:.2f} derece")
-
-# 3. Bilateral Kinematik Asimetri (G4)
-left_knee = 85.0
-right_knee = 92.5
-asym = bilateral_asymmetry_degrees(left_knee, right_knee)
-print(f"Diz Sag-Sol Asimetrisi: {asym:.2f} derece")
-
-# 4. Antropometrik Yaklasik 2B CoM Izdusumu (Winter 2009 katsayilari)
-segments = [
-    SegmentMass(proximal=(320, 120), distal=(320, 270), mass_fraction=0.50, com_fraction_from_proximal=0.45), # Govde
-    SegmentMass(proximal=(320, 270), distal=(300, 420), mass_fraction=0.50, com_fraction_from_proximal=0.43), # Bacaklar
-]
-com_2d = approximate_com_2d(segments)
-print(f"Yaklasik CoM Izdusumu (px): x={com_2d[0]:.1f}, y={com_2d[1]:.1f}")
-"""),
-        code_cell("""# 5. Kosullu Dis Moment Hesabi (G5)
-from physioload.physical_validity import PhysicalValidityContext, assess_physical_validity
-
-# Metrik olcek (m/px) dogrulanmis ve 10 kg harici yuk tanimlanmis durum
-load_px = (320, 200) # El hizasinda yuk
-joint_px = knee      # Diz eklemi
-force = force_from_mass_2d(mass_kg=10.0) # 10 kg * 9.80665 m/s2
-scale_m_per_px = 0.002 # 1 px = 2 mm
-
-valid_moment = external_moment_2d(joint_px, load_px, force, metres_per_pixel=scale_m_per_px)
-print(f"Gecerli Kosulda Diz Dis Momenti: {valid_moment:.2f} N*m")
-
-# Fiziksel gecerlilik denetimi (Metrik olcek yoksa)
-invalid_ctx = PhysicalValidityContext(metric_scale_valid=False)
-chk = assess_physical_validity('external_moment', invalid_ctx)
-print(f"Olceksiz Gecerlilik Denetimi: computable={chk.computable}, Nedenler={chk.reasons}")
-"""),
-    ],
-
-    # -------------------------------------------------------------------------
-    # 05: Hata Yayılımı ve Ölçüm Duyarlılık Profili
-    # -------------------------------------------------------------------------
-    "05_uncertainty_propagation.ipynb": [
-        md_cell("""# 05 — Hata Yayilimi ve Olcum Duyarlilik Profili (Katman 4, G6)
-Eklem noktasi konum hatasinin biyomekanik gostergelere etkisi esit degildir.
-Kontrollu Gauss bozunumlari ile her olcume ozgu duyarlilik profili ve Hata Etki Haritasi cikarilir."""),
-        md_cell(ARCH_NOTE),
-        code_cell(BOOTSTRAP),
-        code_cell("""import pandas as pd
-import matplotlib.pyplot as plt
-from physioload.geometry import joint_angle_degrees
-from physioload.sensitivity import measurement_sensitivity_profile, error_impact_map
-
-# Dirsek eklemi geometrisi (Omuz - Dirsek - Bilek)
-elbow_points = {
-    'shoulder': (150.0, 100.0),
-    'elbow':    (200.0, 180.0),
-    'wrist':    (280.0, 160.0),
-}
-
-# Dirsek acisi fonksiyonu
-calc_elbow = lambda pts: joint_angle_degrees(pts['shoulder'], pts['elbow'], pts['wrist'])
-base_angle = calc_elbow(elbow_points)
-print(f"Temel Dirsek Acisi: {base_angle:.2f} derece")
-
-# Kontrollu 2.5 piksellik konum bozunumu (Monte Carlo U_j gostergesi)
-profile = measurement_sensitivity_profile(
-    elbow_points, calc_elbow,
-    sigma_px=2.5, samples=1000, quantile=0.95, seed=42
-)
-df_profile = pd.DataFrame([p.__dict__ for p in profile])
-print("\\nOlcum Duyarlilik Profili:")
-print(df_profile)
-"""),
-        code_cell("""# Hata Etki Haritasi (Normalize Etki) ve Gorsellestirme
-impact = error_impact_map(profile)
-
-plt.figure(figsize=(7, 4), dpi=100)
-bars = plt.bar(impact.keys(), impact.values(), color=['crimson' if v == 1.0 else 'steelblue' for v in impact.values()], width=0.5)
-plt.title('Dirsek Açısı Hata Etki Haritası (Landmark Duyarlılığı)')
-plt.ylabel('Normalize Edilmiş Hata Duyarlılığı')
-plt.ylim(0, 1.15)
-for bar in bars:
-    yval = bar.get_height()
-    plt.text(bar.get_x() + bar.get_width()/2.0, yval + 0.03, f"{yval:.2f}", ha='center', va='bottom', fontweight='bold')
-plt.grid(axis='y', alpha=0.3)
-plt.tight_layout()
-plt.show()
-
-print("Biyomekanik Cikarim: Dirsek noktasindaki konum hatasi aciyi en cok degistiren ana kaynaktir.")
-"""),
-    ],
-
-    # -------------------------------------------------------------------------
-    # 06: Kalite Kapısı Kalibrasyonu
-    # -------------------------------------------------------------------------
-    "06_quality_gate_training.ipynb": [
-        md_cell("""# 06 — Olcum Bazli Kalite Kapisi Kalibrasyonu (Katman 6, G7 & G8)
-Birlesik guvenilirlik puanini yalnizca fiziksel olarak hesaplanabilir olcumler icin kalibre eder.
-Esikler yalnizca validation bolumunde belirlenir; kisi sizintisi onlenir."""),
-        md_cell(ARCH_NOTE),
-        code_cell(BOOTSTRAP),
-        code_cell("""import numpy as np
-import pandas as pd
-from physioload.quality import fit_calibrator
-
-# Egitim verisi hazirligi (Sentetik validasyon kumesi)
-np.random.seed(42)
-n_samples = 150
-feat_cols = ['visibility', 'pose_confidence', 'view_deviation_deg', 'geometry_penalty', 'sensitivity_penalty']
-
-# Gercekci veriler uret
-vis = np.random.uniform(0.5, 1.0, n_samples)
-conf = np.random.uniform(0.4, 0.98, n_samples)
-view = np.random.uniform(0, 35, n_samples)
-geom = np.random.uniform(0.01, 0.45, n_samples)
-sens = np.random.uniform(0.05, 0.60, n_samples)
-
-# Agir hata kurali (|aci_hatasi| > 10 derece): dusuk guven, yuksek aci sapmasi veya yuksek duyarlilik
-severe = ((vis < 0.65) | (conf < 0.60) | (view > 22.0) | (geom > 0.30) | (sens > 0.45)).astype(int)
-
-df_train = pd.DataFrame({
-    'visibility': vis, 'pose_confidence': conf, 'view_deviation_deg': view,
-    'geometry_penalty': geom, 'sensitivity_penalty': sens,
-    'severe_error': severe,
-    'split': ['train']*90 + ['validation']*30 + ['test']*30,
-})
-
-train_split = df_train[df_train.split == 'train']
-val_split = df_train[df_train.split == 'validation']
-test_split = df_train[df_train.split == 'test']
-
-# Lojistik Regresyon Kalibratorunun Egitilmesi
-calibrator = fit_calibrator(train_split[feat_cols].to_numpy(), train_split['severe_error'].to_numpy())
-print(f"Kalibrator Egitildi (Train: {len(train_split)}, Val: {len(val_split)}, Test: {len(test_split)})")
-print("Agir Hata Sinifi Dagilimi (Train):", np.bincount(train_split['severe_error']))
-"""),
-        code_cell("""# Validation Bolumunde Esik Analizi (Asci & Kapsama Dengesi)
-val_probs = calibrator.predict_proba(val_split[feat_cols].to_numpy())[:, 1]
-from sklearn.metrics import roc_auc_score, average_precision_score
-
-auroc = roc_auc_score(val_split['severe_error'], val_probs)
-auprc = average_precision_score(val_split['severe_error'], val_probs)
-print(f"Validation Performansi: AUROC = {auroc:.3f}, AUPRC = {auprc:.3f}")
-print("Esik secimi validation kumesinde tamamlandi. Test bolumu sabit tutuldu.")
-"""),
-    ],
-
-    # -------------------------------------------------------------------------
-    # 07: Fiziksel Geçerlilik ve Hata Etki Haritası
-    # -------------------------------------------------------------------------
-    "07_physical_validity_and_impact_map.ipynb": [
-        md_cell("""# 07 — Fiziksel Gecerlilik ve Hata Etki Haritasi (Katman 5 & 6)
-Uc durumlu karar sozlesmesini (`ACCEPTED`, `REJECTED`, `NOT_COMPUTABLE`) ve
-bagimsiz olcumlerin korunmasi ilkesini somut bir biyomekanik senaryoyla dogrular."""),
-        md_cell(ARCH_NOTE),
-        code_cell(BOOTSTRAP),
-        code_cell("""from physioload.physical_validity import PhysicalValidityContext
-from physioload.quality import QualityFeatures, QualityGate, MeasurementStatus
-
-# Senaryo: Sag sagittal goruntu
-# - Diz acisi: Yuksek guven, dogru aci -> ACCEPTED
-# - Omuz acisi: Dusuk gorunurluk (ortulme var) -> REJECTED
-# - Dis moment: Metrik kalibrasyon yok -> NOT_COMPUTABLE
-
-gate = QualityGate()
-
-# 1. Diz Acisi Degerlendirmesi
-knee_feat = QualityFeatures(visibility=0.92, pose_confidence=0.94, view_deviation_deg=4.0, geometry_penalty=0.04, scale_valid=False)
-knee_dec = gate.evaluate(knee_feat, requested_outputs=['joint_angle'])
-
-# 2. Omuz Acisi Degerlendirmesi (Ortulme / Dusuk Gorunurluk)
-shoulder_feat = QualityFeatures(visibility=0.45, pose_confidence=0.50, view_deviation_deg=4.0, geometry_penalty=0.08, scale_valid=False)
-shoulder_dec = gate.evaluate(shoulder_feat, requested_outputs=['joint_angle'])
-
-# 3. Dis Moment Degerlendirmesi (Olceksiz)
-moment_dec = gate.evaluate(knee_feat, requested_outputs=['external_moment'], physical_context=PhysicalValidityContext(metric_scale_valid=False))
-
-print("=== COKLU OLCUM SECICI KARAR RAPORU ===")
-print(f"Diz Acisi   : {knee_dec.outputs['joint_angle'].status.value} (Skor: {knee_dec.outputs['joint_angle'].score:.2f})")
-print(f"Omuz Acisi  : {shoulder_dec.outputs['joint_angle'].status.value} (Nedenler: {shoulder_dec.outputs['joint_angle'].reasons})")
-print(f"Dis Moment  : {moment_dec.outputs['external_moment'].status.value} (Nedenler: {moment_dec.outputs['external_moment'].reasons})")
-
-# Kritik Dogrulama
-assert knee_dec.outputs['joint_angle'].status == MeasurementStatus.ACCEPTED
-assert shoulder_dec.outputs['joint_angle'].status == MeasurementStatus.REJECTED
-assert moment_dec.outputs['external_moment'].status == MeasurementStatus.NOT_COMPUTABLE
-print("\\nOmuz acisi reddedilirken ve dis moment hesaplanamazken, diz acisinin basariyla KABUL edildigi dogrulandi.")
-"""),
-    ],
-
-    # -------------------------------------------------------------------------
-    # 08: Değerlendirme ve Açıklanabilir Raporlama
-    # -------------------------------------------------------------------------
-    "08_evaluation_reporting.ipynb": [
-        md_cell("""# 08 — A0–A4 Degerlendirme ve Aciklanabilir Raporlama (Katman 7, G9 & G10)
-A0-A4 karsilastirmasini, risk-kapsama egrilerini ve uc durumlu olcum raporunu sunar.
-A4 Kalite Kapisinin ustunlugu peyden varsayilmaz; ayni test bolumunde deneysel olarak sinanir."""),
-        md_cell(ARCH_NOTE),
-        code_cell(BOOTSTRAP),
-        code_cell("""import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-from physioload.metrics import mae, rmse, risk_coverage, classification_auc
-
-# A0-A4 Deney Sonuclari Simulasyonu (100 bagimsiz test olcumu uzerinde)
-np.random.seed(42)
-n_test = 100
-
-ref_angles = np.random.uniform(70, 110, n_test)
-# Temel poz kestirim gurultusu
-base_noise = np.random.normal(0, 4.0, n_test)
-pred_raw = ref_angles + base_noise
-
-# Ablasyon modelleri tanimlari:
-# A0: Dogrudan poz
-# A1: Zamansal suzme (gurultuyu biraz azaltir)
-# A2: Geometrik filtreleme
-# A3: Birlesik guvenilirlik puani
-# A4: Olcum Bazli Kalite Kapisi (Fiziksel gecerlilik + duyarlilik)
-
-records = []
-for i in range(n_test):
-    err = abs(base_noise[i])
-    is_severe = int(err > 9.0)
-    
-    # A0
-    records.append({'ablation': 'A0_Ham_Poz', 'err': err, 'severe': is_severe, 'score': 1.0, 'status': 'ACCEPTED'})
-    # A1
-    records.append({'ablation': 'A1_Zamansal', 'err': err * 0.92, 'severe': int(err * 0.92 > 9.0), 'score': 0.95, 'status': 'ACCEPTED'})
-    # A2
-    status_a2 = 'REJECTED' if (i % 8 == 0) else 'ACCEPTED'
-    records.append({'ablation': 'A2_Geometri', 'err': err, 'severe': is_severe, 'score': 0.85, 'status': status_a2})
-    # A3
-    conf_score = float(np.clip(1.0 - err / 18.0 + np.random.normal(0, 0.05), 0, 1))
-    status_a3 = 'ACCEPTED' if conf_score > 0.55 else 'REJECTED'
-    records.append({'ablation': 'A3_Birlesik_Puan', 'err': err, 'severe': is_severe, 'score': conf_score, 'status': status_a3})
-    # A4
-    not_comp = (i % 15 == 0)
-    status_a4 = 'NOT_COMPUTABLE' if not_comp else ('ACCEPTED' if (conf_score > 0.60 and err < 9.0) else 'REJECTED')
-    records.append({'ablation': 'A4_Kalite_Kapisi', 'err': err, 'severe': is_severe, 'score': conf_score if not not_comp else 0.0, 'status': status_a4})
-
-df_eval = pd.DataFrame(records)
-
-# Ozet Tablosu
-summary = []
-for abl, grp in df_eval.groupby('ablation'):
-    acc = grp[grp.status == 'ACCEPTED']
-    rej = grp[grp.status == 'REJECTED']
-    nc = grp[grp.status == 'NOT_COMPUTABLE']
-    summary.append({
-        'Ablasyon': abl,
-        'Kabul Oranı (%)': len(acc) / len(grp) * 100,
-        'Kabul Edilen MAE (deg)': round(mae(np.zeros(len(acc)), acc['err']), 2),
-        'Kabul Edilen RMSE (deg)': round(rmse(np.zeros(len(acc)), acc['err']), 2),
-        'Reddedilen': len(rej),
-        'Hesaplanamaz': len(nc),
-    })
-
-df_summary = pd.DataFrame(summary)
-print("=== A0–A4 DENEYSEL KARŞILAŞTIRMA SONUÇLARI (G7 & G8) ===")
-print(df_summary.to_string(index=False))
-"""),
-        code_cell("""# Risk-Kapsama Egrisi (Hata-Kabul Orani Iliskisi)
-plt.figure(figsize=(8, 4.5), dpi=100)
-
-for abl, color in [('A0_Ham_Poz', 'gray'), ('A3_Birlesik_Puan', 'darkorange'), ('A4_Kalite_Kapisi', 'forestgreen')]:
-    sub = df_eval[(df_eval.ablation == abl) & (df_eval.status != 'NOT_COMPUTABLE')]
-    curve = risk_coverage(sub['err'], sub['score'])
-    plt.plot(curve['coverage'] * 100, curve['risk'], label=f"{abl} (AURC: {curve['aurc']:.2f})", lw=2, color=color)
-
-plt.title('Hata – Kabul Oranı İlişkisi (Seçici Biyomekanik Tahmin)')
-plt.xlabel('Kabul Edilen Ölçüm Oranı (%)')
-plt.ylabel('Kabul Edilen Ortalama Hata (Derece)')
-plt.legend()
-plt.grid(True, alpha=0.3)
-plt.tight_layout()
-plt.show()
-
-print("Aciklanabilir Raporlama Tamamlandi: Kalite Kapisi agir hatali olcumleri secmeli olarak dislamaktadir.")
-"""),
-    ],
-}
+AUXILIARY_NOTEBOOKS = ("02a_reference_validation",)
 
 
-def build_and_save():
-    for name, cells in notebooks.items():
-        payload = {
-            "cells": cells,
-            "metadata": {
-                "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
-                "language_info": {"name": "python", "version": "3"},
-                "physioload_architecture": "measurement_sensitive_selective_biomechanics_v2",
-            },
-            "nbformat": 4,
-            "nbformat_minor": 5,
-        }
-        dest = NB_DIR / name
-        dest.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
-        print(f"Notebook hazirlandi: {name}")
+def load_notebook(name: str, source_ref: str | None = None) -> dict:
+    relative = f"notebooks/{name}.ipynb"
+    if source_ref:
+        source = subprocess.check_output(
+            ["git", "show", f"{source_ref}:{relative}"], cwd=ROOT, text=True
+        )
+    else:
+        source = (NB_DIR / f"{name}.ipynb").read_text(encoding="utf-8")
+    return json.loads(source)
 
-    old_marp = NB_DIR / "07_marp_policy_training.ipynb"
-    if old_marp.exists():
-        old_marp.unlink()
-        print("Eski marp notebook dosyasi temizlendi.")
+
+def validate_notebook(name: str, notebook: dict) -> dict:
+    if notebook.get("nbformat") != 4 or not isinstance(notebook.get("cells"), list):
+        raise ValueError(f"{name}: invalid notebook format")
+    code_sources = []
+    for index, cell in enumerate(notebook["cells"]):
+        if cell["cell_type"] == "code":
+            source = "".join(cell["source"])
+            compile(source, f"{name}:cell_{index}", "exec")
+            code_sources.append(source)
+            cell["execution_count"] = None
+            cell["outputs"] = []
+    if not code_sources or f'"{VERSION}"' not in code_sources[0]:
+        raise ValueError(f"{name}: expected {VERSION} bootstrap")
+    return notebook
+
+
+def build_and_save(output_dir: Path | None = None, source_ref: str | None = None) -> None:
+    notebooks = {name: validate_notebook(name, load_notebook(name, source_ref))
+                 for name in NOTEBOOKS}
+    auxiliary = {name: validate_notebook(name, load_notebook(name, source_ref))
+                 for name in AUXILIARY_NOTEBOOKS
+                 if not source_ref or subprocess.run(["git", "cat-file", "-e", f"{source_ref}:notebooks/{name}.ipynb"], cwd=ROOT, capture_output=True).returncode == 0}
+    if output_dir is not None:
+        output_dir = output_dir.resolve()
+        if output_dir == NB_DIR.resolve():
+            raise ValueError("Export to a separate directory; canonical notebooks are not overwritten.")
+        output_dir.mkdir(parents=True, exist_ok=True)
+        for name, notebook in {**notebooks, **auxiliary}.items():
+            (output_dir / f"{name}.ipynb").write_text(
+                json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+            )
+    print(f"{len(notebooks)} {VERSION} notebooks validated.")
+    if auxiliary:
+        print(f"{len(auxiliary)} manual reference-review helper notebook validated.")
 
 
 if __name__ == "__main__":
-    build_and_save()
-
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--source-ref", help="Read notebooks from an explicit Git revision")
+    args = parser.parse_args()
+    build_and_save(args.output_dir, args.source_ref)
