@@ -417,9 +417,12 @@ def setup_environment(
         per_user_dirs=bool(per_user_dirs),
         raw_data_root=raw_path,
     )
+    from physioload_storage import apply_storage_layout
+
+    resolved = apply_storage_layout(env)
     if create_dirs:
-        env.ensure_directories()
-    return env
+        resolved.ensure_directories()
+    return resolved
 
 
 def user_selector(env: Environment):

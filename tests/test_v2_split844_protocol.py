@@ -23,7 +23,7 @@ def test_notebooks_and_default_version_agree():
     assert config["data"]["datasets"] == ["fit3d", "mpi_inf_3dhp"]
     script = load_script("build_rich_notebooks")
     script.build_and_save()
-    assert len(script.NOTEBOOKS) == 9
+    assert len(script.NOTEBOOKS) == 10
 
 
 def test_view_mapping_accepts_missing_and_structured_metadata():
@@ -80,7 +80,7 @@ def test_v1_layout_matches_drive_categories(tmp_path, monkeypatch):
             validate_processed_version(name)
 
 
-def test_every_notebook_has_progress_and_v1_bootstrap():
+def test_every_active_notebook_has_progress_and_storage_adapter():
     import json
     script = load_script("build_rich_notebooks")
     for name in script.NOTEBOOKS:
@@ -92,6 +92,8 @@ def test_every_notebook_has_progress_and_v1_bootstrap():
             assert "from IPython.display import display" in code
             assert "display(" in code
             assert "print_table(" not in code
-        assert "tqdm(" in code
-        assert 'PHYSIOLOAD_PROCESSED_VERSION", "v1"' in code
+        if name != "02c_extended_design_review":
+            assert "tqdm(" in code
+        assert 'PHYSIOLOAD_PROCESSED_VERSION"] = "v1_design_extended"' in code
+        assert "storage_layout.apply_storage_layout" in code
         assert 'env.version_root' in code

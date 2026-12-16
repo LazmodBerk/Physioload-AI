@@ -1,4 +1,4 @@
-"""Validate/export the canonical v1 notebooks without regenerating legacy cells.
+"""Validate/export the active final-design notebooks without regenerating legacy cells.
 
 The notebooks under notebooks/ are the source of truth. Use --output-dir to
 export clean copies; --source-ref restores from an explicit Git revision.
@@ -13,16 +13,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NB_DIR = ROOT / "notebooks"
-VERSION = "v1"
+VERSION = "v1_design_extended"
 NOTEBOOKS = (
     "00_environment_check", "01_dataset_inventory", "02_static_frame_selection",
-    "03_pose_model_benchmark", "04_biomechanics", "05_uncertainty_propagation",
+    "02c_extended_design_review", "03b_extended_design_benchmark",
+    "04_biomechanics", "05_uncertainty_propagation",
     "06_quality_gate_training", "07_physical_validity_and_impact_map",
     "08_evaluation_reporting",
 )
 
-
-AUXILIARY_NOTEBOOKS = ("02a_reference_validation",)
+AUXILIARY_NOTEBOOKS = ()
 
 
 def load_notebook(name: str, source_ref: str | None = None) -> dict:
