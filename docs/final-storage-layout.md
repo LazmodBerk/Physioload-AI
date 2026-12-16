@@ -45,9 +45,9 @@ project and are never moved by cleanup.
 
 `RESUME_CURRENT_DESIGN = True` resolves the recorded logical IDs to the clean
 physical aliases and never creates a missing experiment folder. A missing
-artifact therefore raises an explicit error.
+artifact therefore raises an explicit error. In resume mode 01 and 04–08 load saved records without extracting raw data, refitting thresholds, or overwriting scientific artifacts. The completed design aliases are reserved for read-only resume.
 
-A new run requires `RESUME_CURRENT_DESIGN = False` and an explicit
+A new run requires `RESUME_CURRENT_DESIGN = False`, a separate logical data version such as `v1_design_extended_followup` (physical folder `followup`), and an explicit
 `PHYSIOLOAD_NEW_EXPERIMENT_FOLDER`. A new benchmark likewise requires
 `PHYSIOLOAD_NEW_BENCHMARK_FOLDER`. Names must be short English `snake_case` and
 cannot contain a year, version token, timestamp, or long hash. Each new folder
@@ -70,3 +70,5 @@ receives `storage_identity.json`; an identity mismatch blocks reuse.
 Do not recompute experiment identities or modify the original scientific
 manifests during rollback.
 
+
+For local execution, set `PHYSIOLOAD_ARTIFACTS_ROOT` to the mounted active project and run `python scripts/run_all_notebooks.py` from a full Git checkout on develop. The runner creates a temporary detached worktree for the pinned source, executes the ten active notebooks, and saves executed copies locally under `outputs/logs/design_final/executed_notebooks`. It leaves the current branch and Drive scientific artifacts unchanged.

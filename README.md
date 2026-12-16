@@ -45,8 +45,8 @@ data/
   raw/                         yerel ham cache
   {metadata,interim,processed,splits}/design_final/
 users/berk-can/
-  models/{checkpoints,calibrators}/v1/
-  outputs/{predictions,metrics,figures,reports,logs}/v1/
+  models/{checkpoints,calibrators}/design_final/
+  outputs/{predictions,metrics,figures,reports,logs}/design_final/
   outputs/figures/design_final/reference_review/anatomical_lr_r3/
 notebooks/                     deney akışı
 scripts/                       kurulum, doğrulama ve Drive paketi
@@ -83,10 +83,10 @@ biçimde `/content/physioload-data/data/raw/v2` altında açılır ve sonraki
 notebooklar yalnız bu yerel açılmış veriyi kullanır. Colab'da başarılı çıkarma
 sonrasında geçici TAR'lar varsayılan olarak silinir; çıkarılmış veri runtime
 boyunca yeniden kullanılır.
-Ham arşiv sürümü `v2`, işlenmiş veri sürümü `v1`'tür.
+Ham arşiv sürümü `v2`, aktif mantıksal veri sürümü `v1_design_extended`, fiziksel klasör `design_final`dır. Resume modunda ham arşivler yeniden çıkarılmaz.
 02, veri seti/split başına en fazla 150 medya işi ve iş başına en fazla
 16 statik aralık temsilcisi seçer. Bu üst sınırlar hedeflerin karşılandığı
-anlamına gelmez. 03, poz sonuçlarını varsayılan 10 işlik checkpoint gruplarında kaydeder.
+anlamına gelmez. Tarihsel 03, poz sonuçlarını 10 işlik checkpoint gruplarında kaydeder; aktif 03b nihai dört model CSV dosyalarını kullanır.
 
 ### Araştırma protokolü
 
@@ -134,7 +134,7 @@ olarak bölünür; birleşik kişi dağılımı 8/4/4'tür.
   İnceleme görselleri özel runtime/Drive alanında tutulur; Git'e yüklenmez.
 - `PHYSIOLOAD_VERIFIED_LOAD_MAP`: koşullu dış yük tanımı, yalnız doğrulanmış
   fiziksel girdilerle. Eksik yükte moment reddedilir.
-- `PHYSIOLOAD_PROCESSED_VERSION=v1`: değişiklikleri alt deney kimliğiyle ayırın.
+- `PHYSIOLOAD_PROCESSED_VERSION=v1_design_extended`: kayıtlı tasarım için; yeni tasarım ayrı mantıksal sürüm gerektirir.
 - `PHYSIOLOAD_CODE_ROOT`: yerel checkout yolu; kaynak pakette
   `PHYSIOLOAD_GIT_COMMIT` gerekir.
 
@@ -242,7 +242,7 @@ Ayrıntılı metadata ve protokol incelemesi: [Araştırma uyum kılavuzu](docs/
 
 ## İlerleme ve yeni çıktı sürümü
 
-02, train/validation ve test medya işlerini ayrı gösterir; 03 kayıtlı checkpoint sayısından devam eder. 01 arşiv kopyası/özeti/güvenli çıkarma ve medya denetimini, 04–08 ölçüm/bozunum/karar/rapor aşamalarını gösterir. ETA geçmiş hızdan tahmindir; arşiv güvenlik taramasında toplam bilinmediğinde yalnız iş sayısı görünür. 02 imzalı medya işi checkpoint'leri kullanır. Eski `data/v1` sonuçları yalnız yukarıdaki açık, güvenli geçiş komutuyla mevcut kategori/v1 ve kullanıcı dizinlerine kopyalanır. Ham v2 cache uygunsa yeniden kullanılır. `.env.example` şablondur; aktif kernel ortamında PHYSIOLOAD_PROCESSED_VERSION=v1 olduğundan emin olun.
+02, train/validation ve test medya işlerini ayrı gösterir; 03 kayıtlı checkpoint sayısından devam eder. 01 arşiv kopyası/özeti/güvenli çıkarma ve medya denetimini, 04–08 ölçüm/bozunum/karar/rapor aşamalarını gösterir. ETA geçmiş hızdan tahmindir; arşiv güvenlik taramasında toplam bilinmediğinde yalnız iş sayısı görünür. 02 imzalı medya işi checkpoint'leri kullanır. Eski `data/v1` sonuçları yalnız yukarıdaki açık, güvenli geçiş komutuyla mevcut kategori/v1 ve kullanıcı dizinlerine kopyalanır. Ham v2 cache uygunsa yeniden kullanılır. `.env.example` şablondur; aktif kernel ortamında kayıtlı tasarım için PHYSIOLOAD_PROCESSED_VERSION=v1_design_extended olduğundan emin olun.
 
 ### Terminal biçiminde çıktı
 

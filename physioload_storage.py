@@ -26,7 +26,29 @@ _DISALLOWED_NAME_PARTS = re.compile(r"(?:^|_)(?:19|20)\d{2}(?:_|$)|(?:^|_)v\d+(?
 
 
 def physical_data_version(logical_version: str) -> str:
-    return PHYSICAL_DATA_VERSION if logical_version == LOGICAL_DATA_VERSION else logical_version
+    if logical_version == LOGICAL_DATA_VERSION:
+        return PHYSICAL_DATA_VERSION
+    prefix = LOGICAL_DATA_VERSION + "_"
+    if logical_version.startswith(prefix):
+        return validate_new_design_version(logical_version)
+    return logical_version
+
+
+def validate_new_design_version(logical_version: str) -> str:
+    """Require a separate data namespace before any new design writes."""
+    prefix = LOGICAL_DATA_VERSION + "_"
+    if not logical_version.startswith(prefix):
+        raise ValueError("new design requires PHYSIOLOAD_PROCESSED_VERSION=v1_design_extended_<name>")
+    name = _validate_physical_name(logical_version[len(prefix):])
+    if name in {PHYSICAL_DATA_VERSION, PHYSICAL_EXPERIMENT_FOLDER, PHYSICAL_BENCHMARK_FOLDER}:
+        raise ValueError("completed design folder names are reserved")
+    return name
+
+
+def require_saved_files(paths) -> None:
+    missing = [str(path) for path in paths if not Path(path).is_file()]
+    if missing:
+        raise FileNotFoundError("saved design artifacts missing: " + "; ".join(missing))
 
 
 def _validate_physical_name(value: str) -> str:
@@ -38,32 +60,36 @@ def _validate_physical_name(value: str) -> str:
 
 
 def physical_experiment_folder(logical_id: str, *, resume_current: bool) -> str:
-    if logical_id == LOGICAL_EXPERIMENT_ID:
-        return PHYSICAL_EXPERIMENT_FOLDER
     if resume_current:
-        raise RuntimeError(
-            f"resume mode expected {LOGICAL_EXPERIMENT_ID}; found {logical_id}"
-        )
+        if logical_id != LOGICAL_EXPERIMENT_ID:
+            raise RuntimeError(f"resume mode expected {LOGICAL_EXPERIMENT_ID}; found {logical_id}")
+        return PHYSICAL_EXPERIMENT_FOLDER
+    if logical_id == LOGICAL_EXPERIMENT_ID:
+        raise RuntimeError("completed design identity is read-only; use resume mode")
     requested = os.environ.get("PHYSIOLOAD_NEW_EXPERIMENT_FOLDER", "").strip()
     if not requested:
         raise RuntimeError(
             "new experiment mode requires PHYSIOLOAD_NEW_EXPERIMENT_FOLDER"
         )
+    if requested in {PHYSICAL_EXPERIMENT_FOLDER, PHYSICAL_BENCHMARK_FOLDER, PHYSICAL_DATA_VERSION}:
+        raise ValueError("completed design folder names are reserved")
     return _validate_physical_name(requested)
 
 
 def physical_benchmark_folder(logical_id: str, *, resume_current: bool) -> str:
-    if logical_id == LOGICAL_BENCHMARK_ID:
-        return PHYSICAL_BENCHMARK_FOLDER
     if resume_current:
-        raise RuntimeError(
-            f"resume mode expected {LOGICAL_BENCHMARK_ID}; found {logical_id}"
-        )
+        if logical_id != LOGICAL_BENCHMARK_ID:
+            raise RuntimeError(f"resume mode expected {LOGICAL_BENCHMARK_ID}; found {logical_id}")
+        return PHYSICAL_BENCHMARK_FOLDER
+    if logical_id == LOGICAL_BENCHMARK_ID:
+        raise RuntimeError("completed benchmark identity is read-only; use resume mode")
     requested = os.environ.get("PHYSIOLOAD_NEW_BENCHMARK_FOLDER", "").strip()
     if not requested:
         raise RuntimeError(
             "new benchmark mode requires PHYSIOLOAD_NEW_BENCHMARK_FOLDER"
         )
+    if requested in {PHYSICAL_EXPERIMENT_FOLDER, PHYSICAL_BENCHMARK_FOLDER, PHYSICAL_DATA_VERSION}:
+        raise ValueError("completed design folder names are reserved")
     return _validate_physical_name(requested)
 
 
@@ -97,6 +123,8 @@ def _identity_payload(logical_id: str, physical_folder: str, kind: str) -> dict[
 
 
 def _claim_directory(path: Path, payload: dict[str, str], *, create: bool) -> Path:
+    if not create and not path.is_dir():
+        raise FileNotFoundError(f"saved experiment directory missing: {path}")
     identity_path = path / STORAGE_IDENTITY_FILENAME
     if identity_path.exists():
         stored = json.loads(identity_path.read_text(encoding="utf-8"))
