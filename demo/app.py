@@ -98,7 +98,7 @@ def live_posture_geometry(points):
         try: tilt=angle(np.mean(torso,axis=0),up)
         except ValueError: pass
     def fmt(v): return "—" if v is None else f"{v:.1f}°"
-    detail=f"Sol diz {fmt(knees[0])} · Sağ diz {fmt(knees[1])} · Gövde/kamera düşeyi {fmt(tilt)}"
+    detail=f"Sol diz {fmt(knees[0])} · Sağ diz {fmt(knees[1])} · Sol kalça {fmt(hips[0])} · Sağ kalça {fmt(hips[1])} · Gövde/kamera düşeyi {fmt(tilt)}"
     k=[v for v in knees if v is not None]
     h=[v for v in hips if v is not None]
     arm=[v for v in arms if v is not None]
@@ -113,6 +113,12 @@ def live_posture_geometry(points):
             label="lunge_like"
         elif max(k)<=150 and max(h)<=155:
             label="seated_or_squat"
+        elif (len(up)==3 and len(k)==2 and len(h)==2 and min(k)>=145
+              and max(h)<=155 and 30<=tilt<=150
+              and all(np.dot(points[side+"_hip"]-points[side+"_knee"],up)>0
+                      and np.dot(points[side+"_knee"]-points[side+"_ankle"],up)>0
+                      for side in sides)):
+            label="trunk_flexion"
         elif min(k)>=145 and max(h)<=155 and 30<=tilt<85:
             label="trunk_flexion"
         elif min(k)>=145 and min(h)>=140 and tilt<=35:
