@@ -19,6 +19,7 @@ class PoseResult:
     backend: str
     inference_ms: float
     visibility: np.ndarray | None = None
+    keypoints_world: np.ndarray | None = None
 
 
 class PoseEstimator(Protocol):
@@ -92,7 +93,9 @@ class MediaPipePoseEstimator:
         confidence = np.asarray([np.nan if p.presence is None else p.presence for p in landmarks], dtype=float)
         visibility = np.asarray([np.nan if p.visibility is None else p.visibility for p in landmarks], dtype=float)
         names = self.LANDMARK_NAMES
-        return PoseResult(keypoints, confidence, names, self.name, elapsed_ms, visibility)
+        world = getattr(output, "pose_world_landmarks", None)
+        xyz = np.asarray([[p.x, p.y, p.z] for p in world[0]], dtype=float) if world else None
+        return PoseResult(keypoints, confidence, names, self.name, elapsed_ms, visibility, xyz)
 
 
 class RTMPoseEstimator:
