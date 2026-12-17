@@ -73,12 +73,32 @@ def overlay(image,common,observed,decisions):
     return img
 
 POSTURE_LABELS={"standing":"Ayakta duruş","arms_raised":"Kollar yukarıda",
-    "trunk_flexion":"Gövde öne eğik","seated":"Oturma","squat":"Çömelme",
-    "lunge":"Hamle duruşu","unknown":"Belirlenemedi"}
+    "trunk_flexion":"Gövde öne eğik","seated_or_squat":"Oturma / çömelme benzeri duruş",
+    "lunge_like":"Hamle benzeri duruş","unknown":"Belirlenemedi"}
+
+def live_posture_geometry(points):
+    """Reuse notebook thresholds; explicitly separate uncalibrated live proposals."""
+    from physioload.design_extended import pose_proposal, angle, unit
+    sides=("left","right")
+    def joint(s,names):
+        a,b,c=(points[s+"_"+n] for n in names)
+        return angle(a-b,c-b)
+    knees=[joint(s,("hip","knee","ankle")) for s in sides]
+    hips=[joint(s,("shoulder","hip","knee")) for s in sides]
+    torso=unit(sum((points[s+"_shoulder"]-points[s+"_hip"] for s in sides))/2)
+    # Camera vertical is only a proxy for gravity, not reference calibration.
+    up=np.array([0.,-1.,0.])
+    tilt=angle(torso,up)
+    label=pose_proposal(points,trial_id="",ground_up=up)
+    if label=="unknown":
+        if max(knees)<=150 and max(hips)<=155:
+            label="seated_or_squat"
+        elif min(knees)<=140 and max(knees)>=155:
+            label="lunge_like"
+    return label, f"3B model açıları: sol diz {knees[0]:.1f}° · sağ diz {knees[1]:.1f}° · gövde/kamera düşeyi {tilt:.1f}°"
 
 def classify_posture(pose):
-    from physioload.design_extended import pose_proposal
-    if pose is None or pose.keypoints_world is None:
+    if pose is None or getattr(pose,"keypoints_world",None) is None:
         return "unknown", "3B model noktaları mevcut değil."
     required=[side+"_"+joint for side in ("left","right")
               for joint in ("shoulder","hip","knee","ankle","wrist")]
@@ -88,28 +108,12 @@ def classify_posture(pose):
             not np.isfinite([pose.confidence[idx[k]],pose.visibility[idx[k]]]).all()
             or min(pose.confidence[idx[k]],pose.visibility[idx[k]])<.5 for k in required):
             return "unknown","Gerekli noktaların görünürlüğü veya güveni düşük."
-        points={k:pose.keypoints_world[idx[k]] for k in required}
-        if not all(np.isfinite(p).all() for p in points.values()):
+        points={k:np.asarray(pose.keypoints_world[idx[k]],float) for k in required}
+        if not all(p.shape==(3,) and np.isfinite(p).all() for p in points.values()):
             return "unknown","3B noktalar geçersiz."
-        # No calibrated vertical or trial metadata exists for a live frame.
-        label=pose_proposal(points,trial_id="",ground_up=None)
-        return label,"Notebook geometrik önerisi; canlı karede kalibre düşey ve aktivite bilgisi yok."
+        return live_posture_geometry(points)
     except (ValueError,KeyError,TypeError,IndexError):
         return "unknown","Duruş geometrisi hesaplanamadı."
-
-def csv_posture(table,image_id,sample_frame):
-    required={"image_id","sample_frame"}
-    if not required.issubset(table.columns):
-        raise ValueError("CSV image_id ve sample_frame sütunlarını içermeli.")
-    column="pose_label" if "pose_label" in table.columns else "auto_pose"
-    if column not in table.columns:
-        raise ValueError("CSV pose_label veya auto_pose sütununu içermeli.")
-    rows=table[(table.image_id.astype(str)==str(image_id)) &
-               (table.sample_frame.astype(str)==str(sample_frame))]
-    if len(rows)!=1:
-        raise ValueError("Tekil CSV kaydı bulunamadı.")
-    label=str(rows.iloc[0][column])
-    return label if label in POSTURE_LABELS else "unknown",column
 
 def self_test():
     from demo.measurement_core import compute
@@ -142,9 +146,18 @@ def self_test():
     q={**p,"left_wrist":p["left_elbow"]+np.array([.3,0.])}
     assert evaluate("left_elbow_angle",q,good,good,diag,THRESHOLDS).reason=="unstable_perturbed_geometry"
     assert classify_posture(None)[0]=="unknown"
-    import pandas as pd
-    table=pd.DataFrame([{"image_id":"a","sample_frame":1,"pose_label":"seated"}])
-    assert csv_posture(table,"a","1")==("seated","pose_label")
+    upright={}
+    for side,x in (("left",-.2),("right",.2)):
+        for joint,y in (("shoulder",-1.),("hip",0.),("knee",.5),("ankle",1.),("wrist",-.3)):
+            upright[side+"_"+joint]=np.array([x,y,0.])
+    assert live_posture_geometry(upright)[0]=="standing"
+    raised={**upright,**{s+"_wrist":upright[s+"_shoulder"]+np.array([0.,-.5,0.]) for s in ("left","right")}}
+    assert live_posture_geometry(raised)[0]=="arms_raised"
+    seated={**upright}
+    for side in ("left","right"):
+        seated[side+"_knee"]=upright[side+"_hip"]+np.array([0.,0.,.5])
+        seated[side+"_ankle"]=seated[side+"_knee"]+np.array([0.,.5,0.])
+    assert live_posture_geometry(seated)[0]=="seated_or_squat"
     print("PASS: nine geometric definitions, demo decision and posture checks")
 
 def main():
@@ -222,23 +235,7 @@ def main():
     posture,detail=classify_posture(pose)
     st.metric("Tahmini duruş (3B model noktaları)",POSTURE_LABELS[posture])
     st.caption(detail)
-    st.caption("Notebook ile ortak pose_proposal kuralları kullanılır. Canlı karede oturma, çömelme, hamle ve kalibre düşey gerektiren eğilme kesin belirlenemez. Bu çıktı doğrulanmış bir sınıflandırıcı veya B riski değildir.")
-    with st.expander("Notebook CSV duruş kaydı"):
-        csv_file=st.file_uploader("Notebook seçim / öneri CSV dosyası",type=["csv"],key="posture_csv")
-        if csv_file is not None:
-            try:
-                table=pd.read_csv(csv_file,dtype={"image_id":str,"sample_frame":str})
-                if not {"image_id","sample_frame"}.issubset(table.columns):
-                    raise ValueError("image_id ve sample_frame sütunları gerekli.")
-                image_id=st.selectbox("CSV görüntü kimliği",table.image_id.dropna().unique())
-                frames=table.loc[table.image_id==image_id,"sample_frame"].dropna().unique()
-                frame=st.selectbox("CSV kare numarası",frames)
-                if image_id is not None and frame is not None:
-                    label,source=csv_posture(table,image_id,frame)
-                    st.metric("CSV duruş etiketi",POSTURE_LABELS[label])
-                    st.caption(f"Kaynak: {source}. Seçilen kayıt, canlı görüntüyle otomatik eşleştirilmez.")
-            except (ValueError,KeyError,TypeError) as exc:
-                st.warning(str(exc))
+    st.caption("Notebook geometrik kuralları ve MediaPipe 3B model noktaları kullanılır. CSV gerekmez. Kamera düşeyi gerçek yerçekimi yönü olarak kalibre edilmemiştir; eğik kamera sonucu etkileyebilir. Oturma/çömelme ayrımı tek karede kesin değildir. Bu deneysel çıktı doğrulanmış sınıflandırıcı veya B riski değildir.")
     st.subheader("Ölçüm bazlı sonuçlar")
     summary=st.columns(3)
     for col,status in zip(summary,STATUS):
