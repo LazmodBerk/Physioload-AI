@@ -72,6 +72,28 @@ def overlay(image,common,observed,decisions):
         label((px,py),"2B merkez")
     return img
 
+def classify_posture(decisions):
+    """Exploratory 2D posture label; not a validated posture classifier."""
+    by={d.name:d for d in decisions}
+    keys=("left_knee_angle","right_knee_angle","trunk_orientation")
+    if any(k not in by or by[k].status!="ACCEPTED" or
+           by[k].reported_value is None or not np.isfinite(by[k].reported_value)
+           for k in keys):
+        return "Belirlenemedi", "Gerekli diz ve gövde ölçümleri kabul edilmedi."
+    left,right,trunk=(by[k].reported_value for k in keys)
+    tilt=abs((trunk+90+180)%360-180)
+    if tilt>=90:
+        return "Belirlenemedi", "Gövde yönelimi ayakta/oturma kapsamı dışında."
+    if max(left,right)<=120:
+        label="Oturma / çömelme benzeri duruş"
+    elif min(left,right)<155:
+        label="Dizleri bükülü duruş"
+    elif tilt>=20:
+        label="Gövdesi eğik duruş"
+    else:
+        label="Dik ayakta duruş"
+    return label, f"Sol diz: {left:.1f}° · Sağ diz: {right:.1f}° · Görüntü düşeyinden gövde sapması: {tilt:.1f}°"
+
 def self_test():
     from demo.measurement_core import compute
     p={"left_shoulder":np.array([35.,20.]),"right_shoulder":np.array([65.,20.]),
@@ -102,7 +124,15 @@ def self_test():
     assert evaluate("left_elbow_angle",q,good,good,diag,THRESHOLDS).reason=="degenerate_segment"
     q={**p,"left_wrist":p["left_elbow"]+np.array([.3,0.])}
     assert evaluate("left_elbow_angle",q,good,good,diag,THRESHOLDS).reason=="unstable_perturbed_geometry"
-    print("PASS: nine geometric definitions and demo decision checks")
+    def posture_case(left,right,trunk):
+        return [Decision(k,"ACCEPTED","test",v) for k,v in zip(
+            ("left_knee_angle","right_knee_angle","trunk_orientation"),(left,right,trunk))]
+    assert classify_posture(posture_case(175,175,-90))[0]=="Dik ayakta duruş"
+    assert classify_posture(posture_case(90,100,-90))[0]=="Oturma / çömelme benzeri duruş"
+    assert classify_posture(posture_case(140,170,-90))[0]=="Dizleri bükülü duruş"
+    assert classify_posture(posture_case(175,175,-55))[0]=="Gövdesi eğik duruş"
+    assert classify_posture([])[0]=="Belirlenemedi"
+    print("PASS: nine geometric definitions, demo decision and posture checks")
 
 def main():
     import streamlit as st
@@ -175,6 +205,11 @@ def main():
         st.image(annotated,caption="2B iskelet · yalnız kabul edilen açılar etiketlenir",use_container_width=True)
         if pose is not None: st.caption(f"Model çıkarımı: {pose.inference_ms:.0f} ms (arayüz ve risk hesabı hariç)")
     st.divider()
+    st.subheader("Duruş analizi")
+    posture,detail=classify_posture(decisions)
+    st.metric("Tahmini duruş (2B)",posture)
+    st.caption(detail)
+    st.caption("Keşifsel kural tabanlı sınıflandırma: diz eşikleri 120°/155°, gövde sapması 20°. Bu eşikler doğrulanmış değildir. Kamera açısı sonucu etkiler; oturma ve çömelme tek kareden kesin ayrılmaz. Ölçüm Kalite Kapısı kabulü, duruş sınıfının doğruluğunu garanti etmez.")
     st.subheader("Ölçüm bazlı sonuçlar")
     summary=st.columns(3)
     for col,status in zip(summary,STATUS):
