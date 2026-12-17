@@ -77,43 +77,78 @@ POSTURE_LABELS={"standing":"Ayakta duruş","arms_raised":"Kollar yukarıda",
     "lunge_like":"Hamle benzeri duruş","unknown":"Belirlenemedi"}
 
 def live_posture_geometry(points):
-    """Reuse notebook thresholds; explicitly separate uncalibrated live proposals."""
-    from physioload.design_extended import pose_proposal, angle, unit
+    """Notebook proposal first, then exploratory partial-landmark live rules."""
+    from physioload.design_extended import pose_proposal, angle
+    def joint(side,names):
+        try:
+            a,b,c=(points[side+"_"+n] for n in names)
+            return angle(a-b,c-b)
+        except (KeyError,ValueError):
+            return None
     sides=("left","right")
-    def joint(s,names):
-        a,b,c=(points[s+"_"+n] for n in names)
-        return angle(a-b,c-b)
     knees=[joint(s,("hip","knee","ankle")) for s in sides]
     hips=[joint(s,("shoulder","hip","knee")) for s in sides]
-    torso=unit(sum((points[s+"_shoulder"]-points[s+"_hip"] for s in sides))/2)
-    # Camera vertical is only a proxy for gravity, not reference calibration.
-    up=np.array([0.,-1.,0.])
-    tilt=angle(torso,up)
-    label=pose_proposal(points,trial_id="",ground_up=up)
+    arms=[joint(s,("hip","shoulder","wrist")) for s in sides]
+    torso=[points[s+"_shoulder"]-points[s+"_hip"] for s in sides
+           if s+"_shoulder" in points and s+"_hip" in points]
+    up=np.zeros(len(next(iter(points.values())))) if points else np.zeros(3)
+    up[1]=-1.
+    tilt=None
+    if torso:
+        try: tilt=angle(np.mean(torso,axis=0),up)
+        except ValueError: pass
+    def fmt(v): return "—" if v is None else f"{v:.1f}°"
+    detail=f"Sol diz {fmt(knees[0])} · Sağ diz {fmt(knees[1])} · Gövde/kamera düşeyi {fmt(tilt)}"
+    k=[v for v in knees if v is not None]
+    h=[v for v in hips if v is not None]
+    arm=[v for v in arms if v is not None]
+    if not k or not h or tilt is None:
+        return "unknown",detail+" · Alt vücut veya gövde kanıtı eksik."
+    label="unknown"
+    if len(up)==3:
+        try: label=pose_proposal(points,trial_id="",ground_up=up)
+        except (KeyError,ValueError): pass
     if label=="unknown":
-        if max(knees)<=150 and max(hips)<=155:
-            label="seated_or_squat"
-        elif min(knees)<=140 and max(knees)>=155:
+        if len(k)==2 and min(k)<=135 and max(k)>=150:
             label="lunge_like"
-    return label, f"3B model açıları: sol diz {knees[0]:.1f}° · sağ diz {knees[1]:.1f}° · gövde/kamera düşeyi {tilt:.1f}°"
+        elif max(k)<=150 and max(h)<=155:
+            label="seated_or_squat"
+        elif min(k)>=145 and max(h)<=155 and 30<=tilt<85:
+            label="trunk_flexion"
+        elif min(k)>=145 and min(h)>=140 and tilt<=35:
+            if len(arm)==2 and min(arm)>=115:
+                label="arms_raised"
+            elif arm and max(arm)<=80:
+                label="standing"
+            else:
+                label="standing"
+    return label,detail
 
 def classify_posture(pose):
-    if pose is None or getattr(pose,"keypoints_world",None) is None:
-        return "unknown", "3B model noktaları mevcut değil."
+    if pose is None:
+        return "unknown","Kişi algılanamadı."
     required=[side+"_"+joint for side in ("left","right")
               for joint in ("shoulder","hip","knee","ankle","wrist")]
     idx={name:i for i,name in enumerate(pose.names)}
-    try:
-        if pose.visibility is None or any(
-            not np.isfinite([pose.confidence[idx[k]],pose.visibility[idx[k]]]).all()
-            or min(pose.confidence[idx[k]],pose.visibility[idx[k]])<.5 for k in required):
-            return "unknown","Gerekli noktaların görünürlüğü veya güveni düşük."
-        points={k:np.asarray(pose.keypoints_world[idx[k]],float) for k in required}
-        if not all(p.shape==(3,) and np.isfinite(p).all() for p in points.values()):
-            return "unknown","3B noktalar geçersiz."
-        return live_posture_geometry(points)
-    except (ValueError,KeyError,TypeError,IndexError):
-        return "unknown","Duruş geometrisi hesaplanamadı."
+    attempts=[]
+    for source,coords in (("3B",getattr(pose,"keypoints_world",None)),
+                          ("2B",getattr(pose,"keypoints_xy",None))):
+        if coords is None: continue
+        points={}
+        for name in required:
+            if name not in idx: continue
+            i=idx[name]
+            p=np.asarray(coords[i],float)
+            scores=[pose.confidence[i]]
+            if pose.visibility is not None: scores.append(pose.visibility[i])
+            scores=[v for v in scores if np.isfinite(v)]
+            if p.shape==((3,) if source=="3B" else (2,)) and np.isfinite(p).all() and scores and min(scores)>=.35:
+                points[name]=p
+        label,detail=live_posture_geometry(points)
+        detail=f"{source} · {len(points)}/{len(required)} uygun nokta · "+detail
+        if label!="unknown": return label,detail
+        attempts.append(detail)
+    return "unknown"," | ".join(attempts) or "Model koordinatları mevcut değil."
 
 def self_test():
     from demo.measurement_core import compute
@@ -158,6 +193,10 @@ def self_test():
         seated[side+"_knee"]=upright[side+"_hip"]+np.array([0.,0.,.5])
         seated[side+"_ankle"]=seated[side+"_knee"]+np.array([0.,.5,0.])
     assert live_posture_geometry(seated)[0]=="seated_or_squat"
+    partial={k:v for k,v in upright.items() if not k.endswith("wrist") and not k.startswith("right_")}
+    assert live_posture_geometry(partial)[0]=="standing"
+    assert live_posture_geometry({k:v[:2] for k,v in upright.items()})[0]=="standing"
+    assert live_posture_geometry({})[0]=="unknown"
     print("PASS: nine geometric definitions, demo decision and posture checks")
 
 def main():
@@ -233,9 +272,9 @@ def main():
     st.divider()
     st.subheader("Duruş analizi")
     posture,detail=classify_posture(pose)
-    st.metric("Tahmini duruş (3B model noktaları)",POSTURE_LABELS[posture])
+    st.metric("Tahmini duruş (3B / 2B)",POSTURE_LABELS[posture])
     st.caption(detail)
-    st.caption("Notebook geometrik kuralları ve MediaPipe 3B model noktaları kullanılır. CSV gerekmez. Kamera düşeyi gerçek yerçekimi yönü olarak kalibre edilmemiştir; eğik kamera sonucu etkileyebilir. Oturma/çömelme ayrımı tek karede kesin değildir. Bu deneysel çıktı doğrulanmış sınıflandırıcı veya B riski değildir.")
+    st.caption("Notebook geometrik kuralları ve canlı görüntüye uyarlanmış deneysel eşikler kullanılır. 3B öncelikli, 2B yedektir; kısmi görünürlükte tahmin daha belirsizdir. CSV gerekmez. Kamera düşeyi gerçek yerçekimi yönü olarak kalibre edilmemiştir; eğik kamera sonucu etkileyebilir. Oturma/çömelme ayrımı tek karede kesin değildir. Bu deneysel çıktı doğrulanmış sınıflandırıcı veya B riski değildir.")
     st.subheader("Ölçüm bazlı sonuçlar")
     summary=st.columns(3)
     for col,status in zip(summary,STATUS):
