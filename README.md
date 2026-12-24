@@ -67,6 +67,13 @@ docs/                          mimari, veri erişimi ve kullanım kılavuzları
 9. `07_physical_validity_and_impact_map.ipynb` — dondurulmuş eşiklerle bağımsız ölçüm kararları
 10. `08_evaluation_reporting.ipynb` — eşit kapsamada A0–A3, A4 test kararları, G1–G10 matrisi ve deney kökeni raporu
 
+`09_reserve_completion.ipynb`, eksik iki kareyi rezervden tamamlayan tek seferlik
+ek deneydir (148 → 150 ortak kare); aktif Run All sırasının parçası değildir.
+Sonuç özeti: [demo/DESIGN_SCOPE.md](demo/DESIGN_SCOPE.md).
+
+Tasarım demosu macOS'ta `PhysioLoad_AI.command` ile açılır; ayrıntılar
+[demo/README.md](demo/README.md) içindedir.
+
 `03_pose_model_benchmark`, `03a_extended_model_benchmark` ve
 `06a_camera_view_risk_pilot` yalnız tarihsel kaynaklardır; aktif Run All
 sırasının parçası değildir.

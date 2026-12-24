@@ -73,3 +73,27 @@ koordinatlarla formüllerin bağımsız yeniden hesabında 1350/1350 karar
 aynı, azami risk farkı 9.53e-14 ve kabul edilen değer farkı 3.13e-12.
 Bu tam pytest, yeni kamera çıkarımı veya bağımsız test değildir.
 Eşik manifesti SHA256: 52b0f8f9aa5b4380d7e83b2d5acf0d9fb3db851e4a65542653d11d8630c406a3.
+
+## 150 kareye tamamlama (24 Aralık 2026)
+Deney: v1_design_extended_reserve150 /
+engineering_prevalidation_1776d6dbd262a2e5; kaynak 50bf63d; notebook 09.
+İlk deneyde MediaPipe'ın başarısız olduğu 2 kare (2/150), çıkarımdan önce
+kaydedilen sırayla rezervden tamamlandı. Seçimde hata, referans ve risk
+kullanılmadı. Dört modelin ortak kare sayısı 150; 08 ön doğrulama hedefi true.
+G3 ve G8 "kanıt mevcut"; G4 asimetri örneği olmadığı için eksik.
+%50 kapsamda A0 → A3 açı MAE: MediaPipe 6,632 → 4,324° (%34,80);
+RTMPose-S 5,613 → 4,649° (%17,17); ViTPose-B 5,739 → 4,121° (%28,19);
+HRNet-W32 5,723 → 4,654° (%18,67). İlk 148 karede azalma sırasıyla
+%35,46, %16,41, %27,96 ve %18,45 idi.
+7.200 karar: 3.965 kabul, 833 ret, 2.402 hesaplanamaz.
+Tekrarlanabilirlik: 14 eski kare yeniden çalıştırıldı. MediaPipe ve ViTPose-B
+pratikte aynı; RTMPose-S 3, HRNet-W32 1 karede 1° açı farkı sınırını aştı
+(en çok 1,49° ve 2,59°). Sınır yükseltilmedi; devam kararı bu sonuç
+görüldükten sonra verildi. 148 karenin kayıtlı tahminleri aynen kullanıldı.
+Bağımsız test değildir.
+
+## Sunum demosu
+Sunumda depo kökündeki `PhysioLoad_AI.command` ile güncel `main` demosu açılır.
+v1.0.0-design etiketinden sonra eklenen duruş önerisi paneli deneyseldir,
+doğruluğu ölçülmemiştir ve Kalite Kapısı kararına girmez. Pilot eşikler
+etiketli sürümle aynıdır.

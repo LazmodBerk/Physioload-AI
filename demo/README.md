@@ -6,6 +6,16 @@ yaklaşık antropometrik X/Y (piksel). Dış kuvvet, moment kolu ve dış moment
 ayrı gösterilir fakat doğrulanmış yük/ölçek yoksa HESAPLANAMAZ.
 Klinik değerlendirme, gerçek 3B CoM, CoP veya GRF değildir.
 
+## macOS'ta tek tıkla açma
+
+Depo kökündeki `PhysioLoad_AI.command` dosyasının bir kopyası Masaüstü'nde
+durur ve çift tıklanır. Dosya `~/Desktop/BİTİRME PROJESİ/physioload-ai`
+klasörüne geçer, gerekirse `.venv` ortamını ve paketleri kurar, demoyu
+http://localhost:8501 adresinde açar. Klasördeki etkin Git sürümü çalışır;
+bu nedenle sunumdan önce `git log -1 --oneline` ile sürümü kontrol edin.
+İlk açılışta Terminal e-posta sorarsa boş bırakıp Enter'a basın.
+Port 8501 doluysa önceki Terminal penceresini kapatın.
+
 ## Yerel çalışma (depo kökünde)
 
 ```bash
@@ -40,10 +50,12 @@ Kaynak: 06 threshold_lock/manifest.json; SHA256 snapshot içinde kayıtlı.
 Tam hassasiyetli 18 profil: 6 validation_pilot, 12 fixed_pilot (0,50).
 Asimetri ve antropometrik X/Y için sabit pilot eşikler, bağımsız doğrulama yok.
 C,V,G,U değerleri, B eksikliği, kullanılan profil, eşik türü ve gerekçe
-ayrı görünür. B mevcut değilse sıfır kabul edilmez. Risk kalibre hata
+ayrı görünür. 24 Aralık 2026'daki 150 kareye tamamlama deneyinde
+(engineering_prevalidation_1776d6dbd262a2e5) doğrulama kareleri değişmedi ve
+validation_pilot eşikleri aynı kaldı. B mevcut değilse sıfır kabul edilmez. Risk kalibre hata
 olasılığı değildir. Nihai eşik onayı veya bağımsız test yoktur.
 
-Mevcut deneyin 150 seçilmiş ana karesindeki kayıtlı MediaPipe koordinatları
+İlk genişletilmiş deneyin 150 seçilmiş ana karesindeki kayıtlı MediaPipe koordinatları
 üzerinden demo formülleri bağımsız olarak yeniden hesaplandığında 1350/1350
 geometrik adayın kabul/ret/hesaplanamaz durumları notebook 07 ile eşleşti.
 Bu kayıtlı koordinat denetimidir, yeni MediaPipe çıkarımı veya klinik test değildir.
