@@ -80,10 +80,10 @@ AYRI DOĞRULAMA HATTI:
 
 ### Katman 3 — Statik Biyomekanik Hesaplama Motoru
 Yalnızca matematiksel fonksiyonları çalıştırır; güvenilirlik kararı vermez:
-- **2B Eklem Açıları:** $\theta = \arccos\left(\frac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\|\mathbf{v}\|}\right)$ (Diz, kalça, dirsek, omuz)
+- **2B Eklem Açıları:** $\theta = \arccos\left(\frac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\|\mathbf{v}\|}\right)$ (Sol/sağ diz ve dirsek)
 - **Segment Yönelimleri:** $\phi = \operatorname{arctan2}(\Delta y, \Delta x)$
 - **Bilateral Asimetri:** $|\theta_{\text{sol}} - \theta_{\text{sağ}}|$
-- **Yaklaşık 2B CoM İzdüşümü:** Winter (2009) antropometrik segment kütle katsayıları
+- **Yaklaşık 2B CoM İzdüşümü:** Winter (2009) segment kütle payları; üst gövde merkezi için basitleştirilmiş orta nokta varsayımı (0,50). Winter HAT merkez oranı kalçadan omuza 0,626'dır; bu fark kayıtlı tasarım deneyinin sınırlılığıdır ve yeni veri sürümünde ele alınacaktır
 - **Dış Moment Katkısı:** $M = \mathbf{r} \times \mathbf{F}$ (yalnızca doğrulanmış ölçek ve yük ile)
 
 ### Katman 4 — Ölçüme Özgü Hata Yayılımı ve Duyarlılık Profili
@@ -91,8 +91,9 @@ Poz kestiriminden elde edilen eklem noktaları $P$, biyomekanik fonksiyon $f_j$:
 $$\hat{y}_j = f_j(P)$$
 Kontrollü konum bozunumu $\delta$:
 $$\hat{y}_j' = f_j(P + \delta) \quad \implies \quad \Delta y_j = |\hat{y}_j' - \hat{y}_j|$$
-Ölçüm belirsizliği göstergesi (Monte Carlo quantile özeti):
-$$U_j = \operatorname{Quantile}_q\left(\Delta y_j^{(1)}, \ldots, \Delta y_j^{(K)}\right)$$
+Ölçüm duyarlılığı göstergesi (deterministik; x/y ekseni ve ± yönde tek nokta bozunumu, orta seviye $k=0{,}002$ köşegen):
+$$S_j = \max_i \Delta y_j^{(i)}, \qquad U_j = \min\left(1, S_j / 30^\circ\right)$$
+(Piksel konumlarında $U_j = \min(1, (S_j/D)/0{,}04)$. Üç seviyeden (0,001/0,002/0,004) biri geometriyi bozarsa ölçüm hesaplanamaz.)
 - **Hata Etki Haritası:** Hangi eklem noktasının bozunumunun ilgili ölçümde en büyük değişime yol açtığını normalize ederek gösterir.
 
 ### Katman 5 — Fiziksel Geçerlilik Denetimi

@@ -252,7 +252,7 @@ Notebook ilerleme çubukları `physioload.terminal` üzerinden ASCII metin olara
 
 # Tasarım dönemi ve v1 veri sözleşmesi
 
-Fit3D ve MPI-INF-3DHP aktif, Human3.6M erişimi bekleniyor; OpenCap yalnız yöntemsel kaynak. Ham sürüm v2. Kişi bölümü 8/4/4. Teknik ön deneme 30/5/3; bu dönemki bilimsel pilot 150 doğrulanmış RGB–referans görüntüsü, 5 kişi, 3 semantik duruş, 2 görünüm ve 3 ortak referanslı eklem göstergesi. 1000/10 ana deney ikinci döneme aittir.
+Fit3D ve MPI-INF-3DHP aktif, Human3.6M erişim izni alınamadığı için bu deneyin kapsamı dışında; OpenCap yalnız yöntemsel kaynak. Ham sürüm v2. Kişi bölümü 8/4/4. Teknik ön deneme 30/5/3; bu dönemki bilimsel pilot 150 doğrulanmış RGB–referans görüntüsü, 5 kişi, 3 semantik duruş, 2 görünüm ve 3 ortak referanslı eklem göstergesi. 1000/10 ana deney ikinci döneme aittir.
 
 Aktif fiziksel veri kategorileri `PhysioLoad_AI_Project/data/{metadata,interim,processed,splits}/design_final`; modeller ve sonuçlar aynı `design_final` sürüm klasörlerinde tutulur. Kayıtlı deney alt klasörü `four_model_pilot`, inceleme kanıtları `outputs/figures/design_final/reference_review/anatomical_lr_r3/` altındadır. Bilimsel `v1_design_extended` ve hashli deney kimliği manifestlerde değişmez.
 

@@ -276,7 +276,7 @@ def main():
         st.image(annotated,caption="2B iskelet · yalnız kabul edilen açılar etiketlenir",use_container_width=True)
         if pose is not None: st.caption(f"Model çıkarımı: {pose.inference_ms:.0f} ms (arayüz ve risk hesabı hariç)")
     st.divider()
-    st.subheader("Duruş analizi")
+    st.subheader("Duruş önerisi (deneysel, doğrulanmadı)")
     posture,detail=classify_posture(pose)
     st.metric("Tahmini duruş (3B / 2B)",POSTURE_LABELS[posture])
     st.caption(detail)

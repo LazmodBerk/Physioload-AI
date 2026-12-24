@@ -48,6 +48,16 @@ Mevcut deneyin 150 seçilmiş ana karesindeki kayıtlı MediaPipe koordinatları
 geometrik adayın kabul/ret/hesaplanamaz durumları notebook 07 ile eşleşti.
 Bu kayıtlı koordinat denetimidir, yeni MediaPipe çıkarımı veya klinik test değildir.
 
+Antropometrik X/Y'de üst gövde, 0,678 kütle payı ve orta nokta (0,50) ile
+temsil edilir. Bu basitleştirilmiş varsayımdır; Winter (2009) HAT merkez oranı
+kalçadan omuza 0,626'dır. Açı sonuçları bu katsayıdan etkilenmez.
+
+## Duruş önerisi (deneysel)
+
+17 Aralık 2026'da eklenen panel, sabit geometrik kurallarla duruş önerir.
+Eğitilmiş sınıflandırıcı değildir, doğruluğu ölçülmemiştir ve Kalite Kapısı
+kararına veya kayıtlı deney sonuçlarına girmez.
+
 ## B ön deneyi — ayrı notebook
 
 Yeni Colab CPU runtime: 00_environment_check → 01_dataset_inventory →
